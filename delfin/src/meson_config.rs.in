@@ -2,5 +2,5 @@
 
 pub const APP_ID: &str = "@APP_ID@";
 pub const BUILDDIR: &str = "@BUILDDIR@";
-pub const RESOURCES_FILE: &str = concat!("@PKGDATADIR@", "/resources.gresource");
+pub const RESOURCES: &[u8] = include_bytes!("@BUILDDIR@/data/resources.gresource");
 pub const VERSION: &str = "@VERSION@";

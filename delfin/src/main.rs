@@ -1,11 +1,11 @@
-use std::{fmt::Debug, path::PathBuf};
+use std::fmt::Debug;
 
-use anyhow::{bail, Context, Result};
 use delfin::{
     app::{App, APP_BROKER},
-    meson_config::{APP_ID, BUILDDIR, RESOURCES_FILE},
+    meson_config::{APP_ID, RESOURCES},
 };
 use gtk::gio;
+use gtk::gio::glib::Bytes;
 use relm4::{gtk, RelmApp};
 use tracing::log::LevelFilter;
 
@@ -20,7 +20,7 @@ fn main() {
         video_player_gst::init_gst();
     }
 
-    load_resources().expect("Error loading resources");
+    load_resources();
 
     let app = RelmApp::new(APP_ID);
     relm4_icons::initialize_icons();
@@ -33,16 +33,8 @@ fn load_css<T: Debug>(app: &RelmApp<T>) {
     app.set_global_css(css);
 }
 
-fn load_resources() -> Result<()> {
-    let res = match gio::Resource::load(RESOURCES_FILE) {
-        Ok(res) => res,
-        Err(_) if cfg!(debug_assertions) => {
-            gio::Resource::load(PathBuf::from(BUILDDIR).join("data/resources.gresource"))
-                .context("Could not load fallback gresource file")?
-        }
-        Err(_) => bail!("Could not load gresource file"),
-    };
-
+fn load_resources() {
+    let res = gio::Resource::from_data(&Bytes::from_static(RESOURCES))
+        .expect("Incorrect resources.gresource");
     gio::resources_register(&res);
-    Ok(())
 }
