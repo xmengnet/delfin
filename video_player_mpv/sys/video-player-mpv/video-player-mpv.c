@@ -274,6 +274,9 @@ gboolean render(GtkGLArea *widget, GdkGLContext *ctx, gpointer user_data);
 static void vpm_video_player_mpv_init(VpmVideoPlayerMpv *widget) {
   setlocale(LC_NUMERIC, "C");
 
+  // Ensure OpenGL is initialized
+  gdk_display_get_dmabuf_formats(gdk_display_get_default());
+
   struct MpvCtx *mpv_ctx = malloc(sizeof *mpv_ctx);
 
   mpv_ctx->handle = mpv_create();
