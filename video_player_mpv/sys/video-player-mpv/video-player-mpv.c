@@ -27,6 +27,7 @@
 static gboolean destroyed = false;
 
 enum {
+  SIGNAL_INITIALIZED,
   SIGNAL_POSITION_UPDATED,
   SIGNAL_DURATION_UPDATED,
   SIGNAL_TRACKS_UPDATED,
@@ -70,6 +71,9 @@ static void vpm_video_player_mpv_class_init(VpmVideoPlayerMpvClass *klass) {
       gdk_display_get_default(), GTK_STYLE_PROVIDER(provider),
       GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
 
+  signals[SIGNAL_INITIALIZED] =
+      g_signal_new("initialized", G_TYPE_FROM_CLASS(klass), G_SIGNAL_RUN_LAST,
+                   0, NULL, NULL, NULL, G_TYPE_NONE, 0);
   signals[SIGNAL_DURATION_UPDATED] = g_signal_new(
       "duration-updated", G_TYPE_FROM_CLASS(klass), G_SIGNAL_RUN_LAST, 0, NULL,
       NULL, NULL, G_TYPE_NONE, 1, G_TYPE_DOUBLE);
