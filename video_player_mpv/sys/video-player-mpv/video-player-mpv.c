@@ -22,10 +22,6 @@
 
 #include "video-player-mpv/track-list.h"
 
-// TODO: MPV was calling mpv_update_callback while/after the player was
-// destroyed. :(
-static gboolean destroyed = false;
-
 enum {
   SIGNAL_INITIALIZED,
   SIGNAL_POSITION_UPDATED,
@@ -50,7 +46,6 @@ struct MpvCtx {
   mpv_render_context *render_context;
   int width;
   int height;
-  guint event_source_id;
 };
 
 struct _VpmVideoPlayerMpv {
@@ -129,10 +124,6 @@ static void *get_proc_address(void *fn_ctx, const gchar *name) {
 }
 
 gboolean process_events(gpointer data) {
-  if (destroyed) {
-    return FALSE;
-  }
-
   struct _VpmVideoPlayerMpv *widget = (struct _VpmVideoPlayerMpv *)data;
   int done = 0;
 
@@ -257,10 +248,6 @@ gboolean try_render_frame(gpointer data) {
 }
 
 static void mpv_update_callback(void *data) {
-  if (destroyed) {
-    return;
-  }
-
   g_idle_add_full(G_PRIORITY_HIGH_IDLE, try_render_frame, data, NULL);
 }
 
@@ -271,8 +258,6 @@ static void resize(GtkGLArea *area, int width, int height, gpointer data) {
 }
 
 static void destroy(GtkGLArea *area, gpointer data) {
-  destroyed = true;
-
   struct MpvCtx *mpv_ctx = (struct MpvCtx *)data;
   mpv_render_context_set_update_callback(mpv_ctx->render_context, NULL, NULL);
   mpv_render_context_free(mpv_ctx->render_context);
@@ -314,7 +299,6 @@ static void realize(GtkGLArea *area, gpointer data) {
   mpv_request_log_messages(mpv_ctx->handle, "debug");
 
   widget->mpv_ctx = mpv_ctx;
-  destroyed = FALSE;
 
   mpv_render_param params[] = {
       {MPV_RENDER_PARAM_API_TYPE, MPV_RENDER_API_TYPE_OPENGL},
