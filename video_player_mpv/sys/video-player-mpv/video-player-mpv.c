@@ -340,6 +340,12 @@ static void vpm_video_player_mpv_init(VpmVideoPlayerMpv *widget) {
   g_signal_connect(&widget->parent, "realize", G_CALLBACK(realize), widget);
 }
 
+int vpm_video_player_mpv_set_property_string(VpmVideoPlayerMpv *self,
+                                             const char *name,
+                                             const char *value) {
+  return mpv_set_property_string(self->mpv_ctx->handle, name, value);
+}
+
 void vpm_video_player_mpv_play_uri(VpmVideoPlayerMpv *self, const char *uri) {
   const char *cmd[] = {
       "loadfile",
