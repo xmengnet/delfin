@@ -116,6 +116,10 @@ impl VideoPlayerBackendMpv {
 }
 
 impl VideoPlayerBackend for VideoPlayerBackendMpv {
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
+
     fn widget(&self) -> &gtk::Widget {
         self.widget.upcast_ref()
     }
