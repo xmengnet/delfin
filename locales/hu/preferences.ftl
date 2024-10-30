@@ -90,3 +90,14 @@ prefs-vp-mpv-hwdec =
         Hardwares dekódolás javítja a visszajátszás teljesítményét.
         Válaszd a "{ prefs-vp-mpv-hwdec-options.auto-safe }" or "{ prefs-vp-mpv-hwdec-options.off }" beállítást ha problémák merülnek fel.
         További információért keresed fel az <a href="{ $mpvManualUrl }">MPV kézikönyvét</a>.
+prefs-vp-backend =
+    .title = Videó lejátszó
+    .subtitle = Szükséges a { app-name } újraindítása.
+    .value-mpv = MPV
+    .value-gstreamer = GStreamer
+prefs-vp-mpv-hwdec-options =
+    .auto = Automatikus
+    .auto-copy = Automatikus (másolás)
+    .auto-safe = Automatikus (biztonságos)
+    .custom = Egyedi
+    .off = Ki
