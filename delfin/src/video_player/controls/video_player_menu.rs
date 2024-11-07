@@ -1,4 +1,7 @@
-use std::sync::{Arc, RwLock};
+use std::{
+    cell::RefCell,
+    sync::{Arc, RwLock},
+};
 
 use gtk::prelude::*;
 use relm4::{
@@ -11,6 +14,7 @@ use crate::{
     app::{AppInput, APP_BROKER},
     tr,
     utils::{main_window::get_main_window, message_broker::ResettableMessageBroker},
+    video_player::backends::{with_backend_mpv, VideoPlayerBackend},
 };
 
 pub static VIDEO_PLAYER_MENU_BROKER: ResettableMessageBroker<VideoPlayerMenuInput> =
@@ -18,11 +22,14 @@ pub static VIDEO_PLAYER_MENU_BROKER: ResettableMessageBroker<VideoPlayerMenuInpu
 
 #[derive(Debug)]
 pub struct VideoPlayerMenu {
+    debug_menu: gtk::gio::Menu,
+    mpv_props_section_pos: Option<i32>,
     stream_url: Arc<RwLock<String>>,
 }
 
 #[derive(Debug)]
 pub enum VideoPlayerMenuInput {
+    CurrentHwdecUpdated(String),
     SetStreamURL(String),
 }
 
@@ -36,7 +43,7 @@ relm4::new_stateless_action!(
 
 #[relm4::component(pub)]
 impl SimpleComponent for VideoPlayerMenu {
-    type Init = ();
+    type Init = Arc<RefCell<dyn VideoPlayerBackend>>;
     type Input = VideoPlayerMenuInput;
     type Output = ();
 
@@ -52,21 +59,37 @@ impl SimpleComponent for VideoPlayerMenu {
         }
     }
 
-    menu! {
-        menu: {
-            &*tr!("borgar-keyboard-shortcuts") => KeyboardShortcutsAction,
-            &*tr!("vp-menu-debug") {
-                &*tr!("vp-menu-copy-stream-url") => CopyStreamURLAction,
-            },
-        }
-    }
-
     fn init(
-        _init: Self::Init,
+        video_player: Self::Init,
         root: Self::Root,
-        _sender: relm4::ComponentSender<Self>,
+        sender: relm4::ComponentSender<Self>,
     ) -> relm4::ComponentParts<Self> {
+        relm4::menu! {
+            menu: {
+                &*tr!("borgar-keyboard-shortcuts") => KeyboardShortcutsAction,
+            }
+        }
+
+        relm4::menu! {
+            debug_menu: {
+                &*tr!("vp-menu-debug-copy-stream-url") => CopyStreamURLAction,
+            }
+        }
+
+        menu.append_submenu(Some(tr!("vp-menu-debug")), &debug_menu);
+
+        with_backend_mpv(&video_player, {
+            let sender = sender.clone();
+            |mpv| {
+                mpv.connect_current_hwdec_updated(Box::new(move |hwdec| {
+                    sender.input(VideoPlayerMenuInput::CurrentHwdecUpdated(hwdec.into()));
+                }));
+            }
+        });
+
         let model = VideoPlayerMenu {
+            debug_menu,
+            mpv_props_section_pos: None,
             stream_url: Arc::default(),
         };
 
@@ -82,12 +105,12 @@ impl SimpleComponent for VideoPlayerMenu {
                 {
                     display.clipboard().set_text(&stream_url);
                     APP_BROKER.send(AppInput::Toast(
-                        tr!("vp-menu-copy-stream-url-toast.success").into(),
+                        tr!("vp-menu-debug-copy-stream-url-toast.success").into(),
                         None,
                     ));
                 } else {
                     APP_BROKER.send(AppInput::Toast(
-                        tr!("vp-menu-copy-stream-url-toast.fail").into(),
+                        tr!("vp-menu-debug-copy-stream-url-toast.fail").into(),
                         None,
                     ));
                 }
@@ -111,6 +134,18 @@ impl SimpleComponent for VideoPlayerMenu {
 
     fn update(&mut self, message: Self::Input, _sender: relm4::ComponentSender<Self>) {
         match message {
+            VideoPlayerMenuInput::CurrentHwdecUpdated(hwdec) => {
+                if let Some(mpv_props_section_pos) = self.mpv_props_section_pos {
+                    self.debug_menu.remove(mpv_props_section_pos);
+                }
+
+                let mpv_props = gtk::gio::Menu::new();
+                mpv_props.append(Some(&format!("hwdec-current: {hwdec}")), None);
+
+                self.mpv_props_section_pos = Some(self.debug_menu.n_items());
+                self.debug_menu
+                    .append_section(Some(tr!("vp-menu-debug-mpv-props")), &mpv_props);
+            }
             VideoPlayerMenuInput::SetStreamURL(stream_url) => {
                 *self.stream_url.write().expect("Failed to set stream URL") = stream_url;
             }

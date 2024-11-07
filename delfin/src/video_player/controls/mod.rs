@@ -228,7 +228,7 @@ impl SimpleComponent for VideoPlayerControls {
         second_row.append(&gtk::Box::builder().hexpand(true).build());
 
         let menu = VideoPlayerMenu::builder()
-            .launch_with_broker((), &VIDEO_PLAYER_MENU_BROKER.read())
+            .launch_with_broker(player.clone(), &VIDEO_PLAYER_MENU_BROKER.read())
             .detach();
         second_row.append(menu.widget());
         model.menu.set(menu).unwrap();
