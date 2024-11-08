@@ -61,6 +61,7 @@ vp-backend-mpv-track-name =
     .id-and-language = Track { $id } – { $language }
     .id = Track { $id }
 vp-backend-gst-track-name = { $displayName } – { $title }
+vp-menu-hwdec = Hardware Decoding
 vp-menu-debug = Debug
 vp-menu-debug-copy-stream-url = Copy stream URL
 vp-menu-debug-copy-stream-url-toast =
