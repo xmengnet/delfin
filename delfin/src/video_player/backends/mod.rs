@@ -5,7 +5,7 @@ use relm4::gtk;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::utils::rgba::RGBA;
+use crate::{config::video_player_config::Deinterlace, utils::rgba::RGBA};
 
 #[cfg(feature = "gst")]
 pub mod gst;
@@ -22,12 +22,6 @@ pub struct SubtitleTrack {
 pub struct AudioTrack {
     pub id: usize,
     pub name: String,
-}
-
-pub enum Deinterlace {
-    On,
-    Off,
-    Auto,
 }
 
 #[derive(Clone, Copy, Debug)]

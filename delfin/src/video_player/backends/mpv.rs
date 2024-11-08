@@ -218,9 +218,9 @@ impl VideoPlayerBackend for VideoPlayerBackendMpv {
         self.widget.set_property_string(
             "deinterlace",
             match deinterlace {
+                Deinterlace::Auto => "auto",
                 Deinterlace::On => "yes",
                 Deinterlace::Off => "no",
-                Deinterlace::Auto => "auto",
             },
         );
     }
