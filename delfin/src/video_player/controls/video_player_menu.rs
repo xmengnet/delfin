@@ -42,6 +42,7 @@ pub enum VideoPlayerMenuInput {
     CurrentHwdecUpdated(String),
     DeinterlaceActiveUpdated(bool),
     SetStreamURL(String),
+    ToggleDeinterlacing,
 }
 
 relm4::new_action_group!(VideoPlayerMenuGroup, "video_player_menu");
@@ -246,6 +247,24 @@ impl Component for VideoPlayerMenu {
             }
             VideoPlayerMenuInput::SetStreamURL(stream_url) => {
                 *self.stream_url.write().expect("Failed to set stream URL") = stream_url;
+            }
+            VideoPlayerMenuInput::ToggleDeinterlacing => {
+                let value = if self.mpv_props.deinterlace_active.unwrap_or_default() {
+                    APP_BROKER.send(AppInput::Toast(
+                        tr!("vp-menu-deinterlace-toast.off").into(),
+                        Some(1),
+                    ));
+                    Deinterlace::Off
+                } else {
+                    APP_BROKER.send(AppInput::Toast(
+                        tr!("vp-menu-deinterlace-toast.on").into(),
+                        Some(1),
+                    ));
+                    Deinterlace::On
+                };
+
+                let _ =
+                    root.activate_action(&DeinterlaceAction::action_name(), Some(&value.into()));
             }
         }
     }
