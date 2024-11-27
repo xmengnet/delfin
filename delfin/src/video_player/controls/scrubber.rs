@@ -1,18 +1,17 @@
-use bytes::Buf;
 use chrono::TimeDelta;
+use jellyfin_api::types::ChapterInfo;
 use std::{cell::RefCell, sync::Arc};
 use tracing::warn;
 
 use gdk::{Rectangle, Texture};
-use graphene::Point;
-use gtk::{gdk, gdk_pixbuf, graphene, prelude::*};
+use gtk::{gdk, glib, prelude::*};
 use relm4::prelude::*;
 
 use crate::{
     config::video_player_config::DurationDisplay,
     globals::CONFIG,
     tr,
-    utils::{bif::Thumbnail, message_broker::ResettableMessageBroker},
+    utils::{bif::Thumbnail, message_broker::ResettableMessageBroker, ticks::ticks_to_seconds},
     video_player::backends::VideoPlayerBackend,
 };
 
@@ -22,9 +21,16 @@ pub(crate) static SCRUBBER_BROKER: ResettableMessageBroker<ScrubberInput> =
     ResettableMessageBroker::new();
 
 struct ScrubberPopover {
-    position: f64,
+    position: f32,
     timestamp: usize,
     thumbnail: Option<Texture>,
+    chapter: Option<Chapter>,
+}
+
+#[derive(Clone, Debug)]
+struct Chapter {
+    timestamp: usize,
+    name: Option<String>,
 }
 
 pub(crate) struct Scrubber {
@@ -39,6 +45,7 @@ pub(crate) struct Scrubber {
     scrubbing: bool,
     popover: Option<ScrubberPopover>,
     thumbnails: Option<Vec<Thumbnail>>,
+    chapters: Vec<Chapter>,
 }
 
 #[derive(Debug)]
@@ -53,6 +60,7 @@ pub enum ScrubberInput {
     ScrubberMouseLeave,
     LoadedThumbnails(Option<Vec<Thumbnail>>),
     DurationDisplayUpdated(DurationDisplay),
+    DisplayChapters(Vec<ChapterInfo>),
 }
 
 #[relm4::component(pub(crate))]
@@ -122,13 +130,14 @@ impl Component for Scrubber {
                 #[watch]
                 set_pointing_to: model.popover
                     .as_ref()
-                    .map(|p| Rectangle::new(p.position as i32 , -15, 0, 0))
+                    .map(|p| Rectangle::new(p.position as i32, -15, 0, 0))
                     .as_ref(),
 
                 gtk::Box {
                     set_orientation: gtk::Orientation::Vertical,
                     set_spacing: 4,
 
+                    #[name = "thumbnail"]
                     gtk::Picture {
                         add_css_class: "scrubber-popover-thumbnail",
                         #[watch]
@@ -137,7 +146,15 @@ impl Component for Scrubber {
                             .and_then(|p| p.thumbnail.as_ref())
                     },
 
-                    #[name = "popover_label"]
+                    gtk::Label {
+                        #[watch]
+                        set_label: &model.popover
+                            .as_ref()
+                            .and_then(|p| p.chapter.clone())
+                            .and_then(|c| c.name)
+                            .unwrap_or_default(),
+                    },
+
                     gtk::Label {
                         #[watch]
                         set_label: &model.popover
@@ -195,6 +212,7 @@ impl Component for Scrubber {
             scrubbing: false,
             popover: None,
             thumbnails: None,
+            chapters: vec![],
         };
 
         Scrubber::subscribe_to_config(&sender);
@@ -209,10 +227,9 @@ impl Component for Scrubber {
         widgets: &mut Self::Widgets,
         message: Self::Input,
         sender: ComponentSender<Self>,
-        _root: &Self::Root,
+        root: &Self::Root,
     ) {
         let scrubber = &widgets.scrubber;
-        let popover = &widgets.popover;
 
         match message {
             ScrubberInput::Reset => {
@@ -220,6 +237,8 @@ impl Component for Scrubber {
                 self.position = 0;
                 self.duration = 0;
                 self.thumbnails = None;
+                self.chapters.clear();
+                scrubber.clear_marks();
             }
             ScrubberInput::SetPosition(position) => {
                 if !self.scrubbing {
@@ -228,6 +247,8 @@ impl Component for Scrubber {
             }
             ScrubberInput::SetDuration(duration) => {
                 self.duration = duration;
+                // Make sure marks are in the right place after scale range changes
+                self.mark_chapters(scrubber);
             }
             ScrubberInput::SetPlaying => {
                 self.loading = false;
@@ -256,20 +277,39 @@ impl Component for Scrubber {
                     self.position = timestamp;
                 }
 
-                let popover_position =
-                    scrubber.compute_point(popover, &Point::new(position as f32, 0.0));
+                let popover_position = self.calculate_popover_position(root, scrubber, position);
 
                 self.popover = Some(ScrubberPopover {
-                    position: popover_position.map_or(0.0, |p| p.x()) as f64,
+                    position: popover_position.unwrap_or(0.),
                     timestamp,
                     thumbnail: self.get_thumbnail(timestamp),
+                    chapter: self.get_chapter(timestamp),
                 });
+                // Force thumbnail redraw or it won't update sometimes
+                widgets.thumbnail.queue_draw();
             }
             ScrubberInput::ScrubberMouseLeave => {
                 self.popover = None;
             }
             ScrubberInput::LoadedThumbnails(thumbnails) => {
                 self.thumbnails = thumbnails;
+            }
+            ScrubberInput::DisplayChapters(chapters) => {
+                self.chapters = chapters
+                    .iter()
+                    .filter_map(|c| {
+                        let position = c.start_position_ticks?;
+                        Some(Chapter {
+                            timestamp: ticks_to_seconds(position) as usize,
+                            name: c.name.clone(),
+                        })
+                    })
+                    .collect();
+                // Ensure chapters are in ascending timestamp order, so we can find the chapter for
+                // a given timestamp when scrubbing
+                self.chapters.sort_by(|a, b| a.timestamp.cmp(&b.timestamp));
+
+                self.mark_chapters(scrubber);
             }
         }
 
@@ -278,6 +318,12 @@ impl Component for Scrubber {
 }
 
 impl Scrubber {
+    fn subscribe_to_config(sender: &ComponentSender<Self>) {
+        CONFIG.subscribe(sender.input_sender(), |config| {
+            ScrubberInput::DurationDisplayUpdated(config.video_player.duration_display)
+        });
+    }
+
     fn get_thumbnail(&self, timestamp: usize) -> Option<Texture> {
         let thumbnails = self.thumbnails.as_ref()?;
 
@@ -294,22 +340,47 @@ impl Scrubber {
             warn!("Error getting trickplay thumbnail");
             return None;
         };
-        let pixbuf = match gdk_pixbuf::Pixbuf::from_read(image.clone().reader()) {
-            Ok(pixbuf) => pixbuf,
-            Err(err) => {
+        Texture::from_bytes(&glib::Bytes::from(image))
+            .map_err(|err| {
                 warn!(
-                    "Error creating pixbuf for scrubber thumbnail at timestamp {timestamp}: {err}"
+                    "Error creating texture for scrubber thumbnail at timestamp {timestamp}: {err}"
                 );
-                return None;
-            }
-        };
-        Some(Texture::for_pixbuf(&pixbuf))
+                err
+            })
+            .ok()
     }
 
-    fn subscribe_to_config(sender: &ComponentSender<Self>) {
-        CONFIG.subscribe(sender.input_sender(), |config| {
-            ScrubberInput::DurationDisplayUpdated(config.video_player.duration_display)
-        });
+    fn get_chapter(&self, timestamp: usize) -> Option<Chapter> {
+        if self.chapters.is_empty() {
+            return None;
+        }
+
+        let mut nearest_chapter_idx = 0;
+        for (i, chapter) in self.chapters.iter().enumerate() {
+            if chapter.timestamp < timestamp {
+                nearest_chapter_idx = i;
+            }
+        }
+        Some(self.chapters[nearest_chapter_idx].clone())
+    }
+
+    fn mark_chapters(&self, scrubber: &gtk::Scale) {
+        scrubber.clear_marks();
+        for chapter in &self.chapters {
+            scrubber.add_mark(chapter.timestamp as f64, gtk::PositionType::Top, None);
+        }
+    }
+
+    fn calculate_popover_position(
+        &self,
+        root: &gtk::Box,
+        scrubber: &gtk::Scale,
+        mouse_position: f64,
+    ) -> Option<f32> {
+        let scrubber_bounds = scrubber.compute_bounds(root)?;
+        let range_rect = scrubber.range_rect();
+        let range_offset = (scrubber_bounds.width() - range_rect.width() as f32) / 2.;
+        Some(scrubber_bounds.x() + range_offset + mouse_position as f32)
     }
 }
 

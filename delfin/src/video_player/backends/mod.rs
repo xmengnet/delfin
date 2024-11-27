@@ -1,10 +1,11 @@
-use std::fmt;
+use std::{any::Any, cell::RefCell, fmt, sync::Arc};
 
+use mpv::VideoPlayerBackendMpv;
 use relm4::gtk;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::utils::rgba::RGBA;
+use crate::{config::video_player_config::Deinterlace, utils::rgba::RGBA};
 
 #[cfg(feature = "gst")]
 pub mod gst;
@@ -32,7 +33,9 @@ pub enum PlayerState {
 
 type PlayerStateChangedCallback = Box<dyn Fn(PlayerState)>;
 
-pub trait VideoPlayerBackend: fmt::Debug {
+pub trait VideoPlayerBackend: Any + fmt::Debug {
+    fn as_any(&self) -> &dyn Any;
+
     /// Returns widget that renders the video.
     fn widget(&self) -> &gtk::Widget;
 
@@ -87,6 +90,9 @@ pub trait VideoPlayerBackend: fmt::Debug {
     /// Set the playback speed.
     fn set_playback_speed(&self, playback_speed: f64);
 
+    /// Set deinterlacing.
+    fn set_deinterlace(&self, deinterlace: Deinterlace);
+
     /// Get the current subtitle track ID.
     fn current_subtitle_track(&self) -> Option<usize>;
 
@@ -116,6 +122,9 @@ pub trait VideoPlayerBackend: fmt::Debug {
 
     /// Set subtitle font.
     fn set_subtitle_font(&self, font: &VideoPlayerSubtitleFont);
+
+    /// Get notified when the video player has been initialized.
+    fn connect_initialized(&mut self, callback: Box<dyn Fn() + Send + 'static>) -> Uuid;
 
     /// Get notified when video player reaches the end of the current video.
     fn connect_end_of_stream(&mut self, callback: Box<dyn Fn() + Send + 'static>) -> Uuid;
@@ -152,6 +161,12 @@ pub trait VideoPlayerBackend: fmt::Debug {
     fn connect_audio_tracks_updated(
         &mut self,
         callback: Box<dyn Fn(Vec<AudioTrack>) + Send + Sync + 'static>,
+    ) -> Uuid;
+
+    /// Get notified when deinterlacing is activated or deactivated.
+    fn connect_deinterlace_active_updated(
+        &mut self,
+        callback: Box<dyn Fn(bool) + Send + Sync + 'static>,
     ) -> Uuid;
 
     // Disconnects the signal handler for the given ID.
@@ -196,4 +211,14 @@ impl From<VideoPlayerSubtitleFont> for relm4::gtk::pango::FontDescription {
         });
         desc
     }
+}
+
+pub fn with_backend_mpv<F, T>(
+    backend: &Arc<RefCell<dyn VideoPlayerBackend>>,
+    callback: F,
+) -> Option<T>
+where
+    F: FnOnce(&VideoPlayerBackendMpv) -> T,
+{
+    backend.borrow().as_any().downcast_ref().map(callback)
 }

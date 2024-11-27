@@ -17,6 +17,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use adw::prelude::*;
+use backends::with_backend_mpv;
+use controls::video_player_menu::{VideoPlayerMenuInput, VIDEO_PLAYER_MENU_BROKER};
 use gtk::gdk;
 use jellyfin_api::types::{BaseItemDto, BaseItemKind};
 use relm4::component::{AsyncComponent, AsyncComponentController, AsyncController};
@@ -57,6 +59,7 @@ const CURSOR_HIDE_TIMEOUT: Duration = Duration::from_secs(3);
 
 pub struct VideoPlayer {
     backend: Arc<RefCell<dyn VideoPlayerBackend>>,
+    initialized: bool,
     media: Option<BaseItemDto>,
     api_client: Option<Arc<ApiClient>>,
     hiding: Arc<AtomicBool>,
@@ -79,8 +82,9 @@ pub struct VideoPlayer {
     skip_intro: AsyncController<SkipIntro>,
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub enum VideoPlayerInput {
+    PlayerInitialized,
     ConfigUpdated(VideoPlayerConfig),
     PlayVideo(Arc<ApiClient>, Box<BaseItemDto>),
     SetShowControls { show: bool, locked: bool },
@@ -89,9 +93,10 @@ pub enum VideoPlayerInput {
     StopPlayer,
     PlayerStateChanged(PlayerState),
     SetRevealerRevealChild(bool),
-    MouseMove(f64, f64),
-    MouseHide,
     MouseClick(i32),
+    MouseMove(f64, f64),
+    ShowCursor,
+    HideCursor,
 }
 
 #[derive(Debug)]
@@ -140,7 +145,9 @@ impl Component for VideoPlayer {
                 #[local_ref]
                 video_player -> gtk::Widget {
                     #[watch]
-                    set_visible: !matches!(model.player_state, PlayerState::Loading),
+                    // Player needs to be visible before initialization or the
+                    // widget won't be realized
+                    set_visible: !model.initialized || !matches!(model.player_state, PlayerState::Loading),
 
                     add_controller = gtk::GestureClick {
                         connect_released[sender] => move |_, n_press, _, _| {
@@ -225,13 +232,14 @@ impl Component for VideoPlayer {
             Box::new({
                 let sender = sender.clone();
                 move || {
-                    sender.input(VideoPlayerInput::MouseHide);
+                    sender.input(VideoPlayerInput::HideCursor);
                 }
             }),
         );
 
         let model = VideoPlayer {
             backend,
+            initialized: false,
             media: None,
             api_client: None,
             hiding: Arc::new(AtomicBool::new(false)),
@@ -254,8 +262,12 @@ impl Component for VideoPlayer {
             skip_intro,
         };
 
-        model.configure_player(&CONFIG.read().video_player);
-        VideoPlayer::subscribe_to_config(&sender);
+        model.backend.borrow_mut().connect_initialized({
+            let sender = sender.clone();
+            Box::new(move || {
+                sender.input(VideoPlayerInput::PlayerInitialized);
+            })
+        });
 
         model.backend.borrow_mut().connect_player_state_changed({
             let sender = sender.clone();
@@ -350,6 +362,11 @@ impl Component for VideoPlayer {
         _root: &Self::Root,
     ) {
         match message {
+            VideoPlayerInput::PlayerInitialized => {
+                self.configure_player(&CONFIG.read().video_player);
+                VideoPlayer::subscribe_to_config(&sender);
+                self.initialized = true;
+            }
             VideoPlayerInput::ConfigUpdated(video_player_config) => {
                 self.configure_player(&video_player_config);
             }
@@ -364,6 +381,7 @@ impl Component for VideoPlayer {
                 let url = api_client.get_stream_url(&item.id.unwrap());
                 info!("Playing video from URL: {url}");
                 self.backend.borrow_mut().play_uri(&url);
+                VIDEO_PLAYER_MENU_BROKER.send(VideoPlayerMenuInput::SetStreamURL(url));
 
                 if let Some(playback_position_ticks) = item
                     .user_data
@@ -407,10 +425,26 @@ impl Component for VideoPlayer {
                     self.backend.clone(),
                 ));
 
-                self.api_client = Some(api_client);
+                self.api_client = Some(api_client.clone());
 
                 self.fetch_next_prev(&sender, &item);
-                fetch_trickplay(&self.api_client, &sender, &item);
+
+                if let Some(item_id) = item.id {
+                    relm4::spawn({
+                        let api_client = api_client.clone();
+                        let sender = sender.clone();
+                        async move {
+                            // Fetch item to ensure we have all required fields
+                            let Ok(item) = api_client.get_item(&item_id).await else {
+                                return;
+                            };
+                            fetch_trickplay(&api_client, &sender, &item);
+                            if let Some(chapters) = item.chapters {
+                                SCRUBBER_BROKER.send(ScrubberInput::DisplayChapters(chapters));
+                            }
+                        }
+                    });
+                }
             }
             VideoPlayerInput::SetShowControls { show, locked } => {
                 self.show_controls = show;
@@ -489,28 +523,50 @@ impl Component for VideoPlayer {
             VideoPlayerInput::SetRevealerRevealChild(reveal) => {
                 self.revealer_reveal_child = reveal;
             }
+            VideoPlayerInput::MouseClick(n_press) => match n_press {
+                2 => {
+                    if CONFIG.read().video_player.on_left_click == VideoPlayerOnLeftClick::PlayPause
+                    {
+                        PLAY_PAUSE_BROKER.send(PlayPauseInput::LeftClick);
+                    }
+                    FULLSCREEN_BROKER.send(FullscreenInput::ToggleFullscreen);
+                }
+                1 => match CONFIG.read().video_player.on_left_click {
+                    VideoPlayerOnLeftClick::PlayPause => {
+                        PLAY_PAUSE_BROKER.send(PlayPauseInput::LeftClick);
+                        sender.input(VideoPlayerInput::ShowCursor);
+                    }
+                    VideoPlayerOnLeftClick::ToggleControls => {
+                        sender.input(VideoPlayerInput::ToggleControls);
+                    }
+                },
+                _ => {}
+            },
             VideoPlayerInput::MouseMove(x, y) => {
                 // For some reason mouse move events were getting fired even though the mouse
                 // position didn't change. For now, store the last position so we can check if it
                 // actually moved.
                 if (x, y) != self.last_mouse_position {
-                    self.cursor = None;
-                    self.cursor_debounce.debounce();
                     self.last_mouse_position = (x, y);
-
-                    if matches!(
-                        CONFIG.read().video_player.on_left_click,
-                        VideoPlayerOnLeftClick::PlayPause
-                    ) && !self.show_controls_locked
-                    {
-                        sender.input(VideoPlayerInput::SetShowControls {
-                            show: true,
-                            locked: self.show_controls_locked,
-                        });
-                    }
+                    sender.input(VideoPlayerInput::ShowCursor);
                 }
             }
-            VideoPlayerInput::MouseHide => {
+            VideoPlayerInput::ShowCursor => {
+                self.cursor = None;
+                self.cursor_debounce.debounce();
+
+                if matches!(
+                    CONFIG.read().video_player.on_left_click,
+                    VideoPlayerOnLeftClick::PlayPause
+                ) && !self.show_controls_locked
+                {
+                    sender.input(VideoPlayerInput::SetShowControls {
+                        show: true,
+                        locked: self.show_controls_locked,
+                    });
+                }
+            }
+            VideoPlayerInput::HideCursor => {
                 self.cursor = gdk::Cursor::from_name("none", None);
 
                 if let VideoPlayerOnLeftClick::PlayPause = CONFIG.read().video_player.on_left_click
@@ -521,17 +577,6 @@ impl Component for VideoPlayer {
                     });
                 }
             }
-            VideoPlayerInput::MouseClick(n_press) => match n_press {
-                2 => FULLSCREEN_BROKER.send(FullscreenInput::ToggleFullscreen),
-                _ => match CONFIG.read().video_player.on_left_click {
-                    VideoPlayerOnLeftClick::PlayPause => {
-                        PLAY_PAUSE_BROKER.send(PlayPauseInput::TogglePlaying);
-                    }
-                    VideoPlayerOnLeftClick::ToggleControls => {
-                        sender.input(VideoPlayerInput::ToggleControls);
-                    }
-                },
-            },
         }
 
         self.update_view(widgets, sender);
@@ -606,6 +651,15 @@ impl VideoPlayer {
         );
         player.set_subtitle_position(video_player_config.subtitles.position);
         player.set_subtitle_font(&video_player_config.subtitles.font);
+
+        player.set_deinterlace(video_player_config.deinterlace);
+
+        with_backend_mpv(&self.backend, |mpv| {
+            mpv.set_property_string(
+                "hwdec",
+                &video_player_config.mpv_prefs.get_hardware_decoding(),
+            );
+        });
     }
 
     fn set_player_state(&mut self, new_state: PlayerState) {

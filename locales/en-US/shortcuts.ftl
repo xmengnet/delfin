@@ -20,3 +20,5 @@ sc-vp-mute = Mute/unmute
 sc-vp-subtitles = Toggle subtitles
 sc-vp-fullscreen = Toggle fullscreen
 sc-vp-frame-step = Seek frame-by-frame
+sc-vp-playback-speed = Adjust playback speed
+sc-vp-deinterlace = Toggle deinterlacing

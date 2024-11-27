@@ -22,11 +22,8 @@
 
 #include "video-player-mpv/track-list.h"
 
-// TODO: MPV was calling mpv_update_callback while/after the player was
-// destroyed. :(
-static gboolean destroyed = false;
-
 enum {
+  SIGNAL_INITIALIZED,
   SIGNAL_POSITION_UPDATED,
   SIGNAL_DURATION_UPDATED,
   SIGNAL_TRACKS_UPDATED,
@@ -36,6 +33,8 @@ enum {
   SIGNAL_SEEKING,
   SIGNAL_CORE_IDLE,
   SIGNAL_CURRENT_AO,
+  SIGNAL_CURRENT_HWDEC,
+  SIGNAL_DEINTERLACE_ACTIVE,
   SIGNAL_PAUSE,
   SIGNAL_LAST,
 };
@@ -49,7 +48,6 @@ struct MpvCtx {
   mpv_render_context *render_context;
   int width;
   int height;
-  guint event_source_id;
 };
 
 struct _VpmVideoPlayerMpv {
@@ -70,6 +68,9 @@ static void vpm_video_player_mpv_class_init(VpmVideoPlayerMpvClass *klass) {
       gdk_display_get_default(), GTK_STYLE_PROVIDER(provider),
       GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
 
+  signals[SIGNAL_INITIALIZED] =
+      g_signal_new("initialized", G_TYPE_FROM_CLASS(klass), G_SIGNAL_RUN_LAST,
+                   0, NULL, NULL, NULL, G_TYPE_NONE, 0);
   signals[SIGNAL_DURATION_UPDATED] = g_signal_new(
       "duration-updated", G_TYPE_FROM_CLASS(klass), G_SIGNAL_RUN_LAST, 0, NULL,
       NULL, NULL, G_TYPE_NONE, 1, G_TYPE_DOUBLE);
@@ -97,6 +98,12 @@ static void vpm_video_player_mpv_class_init(VpmVideoPlayerMpvClass *klass) {
   signals[SIGNAL_CURRENT_AO] =
       g_signal_new("current-ao", G_TYPE_FROM_CLASS(klass), G_SIGNAL_RUN_LAST, 0,
                    NULL, NULL, NULL, G_TYPE_NONE, 1, G_TYPE_STRING);
+  signals[SIGNAL_CURRENT_HWDEC] =
+      g_signal_new("current-hwdec", G_TYPE_FROM_CLASS(klass), G_SIGNAL_RUN_LAST,
+                   0, NULL, NULL, NULL, G_TYPE_NONE, 1, G_TYPE_STRING);
+  signals[SIGNAL_DEINTERLACE_ACTIVE] = g_signal_new(
+      "deinterlace_active", G_TYPE_FROM_CLASS(klass), G_SIGNAL_RUN_LAST, 0,
+      NULL, NULL, NULL, G_TYPE_NONE, 1, G_TYPE_BOOLEAN);
   signals[SIGNAL_PAUSE] =
       g_signal_new("pause", G_TYPE_FROM_CLASS(klass), G_SIGNAL_RUN_LAST, 0,
                    NULL, NULL, NULL, G_TYPE_NONE, 1, G_TYPE_BOOLEAN);
@@ -124,14 +131,29 @@ static void *get_proc_address(void *fn_ctx, const gchar *name) {
   return NULL;
 }
 
-gboolean process_events(gpointer data) {
-  if (destroyed) {
-    return FALSE;
-  }
+mpv_render_param get_render_param_display() {
+  GdkDisplay *display = gdk_display_get_default();
 
+#ifdef GDK_WINDOWING_WAYLAND
+  if (GDK_IS_WAYLAND_DISPLAY(display)) {
+    return (mpv_render_param){MPV_RENDER_PARAM_WL_DISPLAY,
+                              gdk_wayland_display_get_wl_display(display)};
+  }
+#endif
+
+#ifdef GDK_WINDOWING_X11
+  if (GDK_IS_X11_DISPLAY(display)) {
+    return (mpv_render_param){MPV_RENDER_PARAM_X11_DISPLAY,
+                              gdk_x11_display_get_xdisplay(display)};
+  }
+#endif
+
+  return (mpv_render_param){MPV_RENDER_PARAM_INVALID};
+}
+
+gboolean process_events(gpointer data) {
   struct _VpmVideoPlayerMpv *widget = (struct _VpmVideoPlayerMpv *)data;
   int done = 0;
-  gtk_gl_area_queue_render(GTK_GL_AREA(&widget->parent));
 
   while (!done) {
     mpv_event *event = mpv_wait_event(widget->mpv_ctx->handle, 0);
@@ -208,6 +230,8 @@ gboolean process_events(gpointer data) {
           g_signal_emit(widget, signals[SIGNAL_CORE_IDLE], 0, val);
         } else if (strcmp(prop->name, "pause") == 0) {
           g_signal_emit(widget, signals[SIGNAL_PAUSE], 0, val);
+        } else if (strcmp(prop->name, "deinterlace-active") == 0) {
+          g_signal_emit(widget, signals[SIGNAL_DEINTERLACE_ACTIVE], 0, val);
         }
       }
 
@@ -223,6 +247,9 @@ gboolean process_events(gpointer data) {
                                  MPV_FORMAT_FLAG);
           mpv_get_property_async(widget->mpv_ctx->handle, 0, "ao-volume",
                                  MPV_FORMAT_DOUBLE);
+        } else if (strcmp(prop->name, "hwdec-current") == 0) {
+          char *val = *(char **)prop->data;
+          g_signal_emit(widget, signals[SIGNAL_CURRENT_HWDEC], 0, val);
         }
         break;
 
@@ -239,18 +266,23 @@ gboolean process_events(gpointer data) {
   return FALSE;
 }
 
-static void mpv_update_callback(void *ctx) {
-  struct _VpmVideoPlayerMpv *widget = (struct _VpmVideoPlayerMpv *)ctx;
-
-  if (destroyed) {
-    return;
-  }
-
-  widget->mpv_ctx->event_source_id =
-      g_idle_add_full(G_PRIORITY_HIGH_IDLE, process_events, ctx, NULL);
+static void mpv_wakeup_callback(void *data) {
+  g_idle_add_full(G_PRIORITY_HIGH_IDLE, process_events, data, NULL);
 }
 
-static void realize(GtkGLArea *area) { gtk_gl_area_make_current(area); }
+gboolean try_render_frame(gpointer data) {
+  struct _VpmVideoPlayerMpv *widget = (struct _VpmVideoPlayerMpv *)data;
+  if ((mpv_render_context_update(widget->mpv_ctx->render_context) &
+       MPV_RENDER_UPDATE_FRAME)) {
+    gtk_gl_area_queue_render(&widget->parent);
+  }
+
+  return FALSE;
+}
+
+static void mpv_update_callback(void *data) {
+  g_idle_add_full(G_PRIORITY_HIGH_IDLE, try_render_frame, data, NULL);
+}
 
 static void resize(GtkGLArea *area, int width, int height, gpointer data) {
   struct MpvCtx *mpv_ctx = (struct MpvCtx *)data;
@@ -259,8 +291,6 @@ static void resize(GtkGLArea *area, int width, int height, gpointer data) {
 }
 
 static void destroy(GtkGLArea *area, gpointer data) {
-  destroyed = true;
-
   struct MpvCtx *mpv_ctx = (struct MpvCtx *)data;
   mpv_render_context_set_update_callback(mpv_ctx->render_context, NULL, NULL);
   mpv_render_context_free(mpv_ctx->render_context);
@@ -269,10 +299,30 @@ static void destroy(GtkGLArea *area, gpointer data) {
   mpv_ctx = NULL;
 }
 
-gboolean render(GtkGLArea *widget, GdkGLContext *ctx, gpointer user_data);
+GtkWidget *vpm_video_player_mpv_new() {
+  return g_object_new(vpm_video_player_mpv_get_type(), NULL);
+}
 
-static void vpm_video_player_mpv_init(VpmVideoPlayerMpv *widget) {
-  setlocale(LC_NUMERIC, "C");
+gboolean render(GtkGLArea *widget, GdkGLContext *ctx, gpointer data) {
+  struct MpvCtx *mpv_ctx = (struct MpvCtx *)data;
+
+  gint fbo = -1;
+  glGetIntegerv(GL_FRAMEBUFFER_BINDING, &fbo);
+
+  mpv_opengl_fbo opengl_fbo = {fbo, mpv_ctx->width, mpv_ctx->height, 0};
+  mpv_render_param params[] = {{MPV_RENDER_PARAM_OPENGL_FBO, &opengl_fbo},
+                               {MPV_RENDER_PARAM_FLIP_Y, &(int){1}},
+                               {MPV_RENDER_PARAM_INVALID, NULL}};
+
+  mpv_render_context_render(mpv_ctx->render_context, params);
+
+  return TRUE;
+}
+
+static void realize(GtkGLArea *area, gpointer data) {
+  struct _VpmVideoPlayerMpv *widget = (struct _VpmVideoPlayerMpv *)data;
+
+  gtk_gl_area_make_current(area);
 
   struct MpvCtx *mpv_ctx = malloc(sizeof *mpv_ctx);
 
@@ -282,7 +332,6 @@ static void vpm_video_player_mpv_init(VpmVideoPlayerMpv *widget) {
   mpv_request_log_messages(mpv_ctx->handle, "debug");
 
   widget->mpv_ctx = mpv_ctx;
-  destroyed = FALSE;
 
   mpv_render_param params[] = {
       {MPV_RENDER_PARAM_API_TYPE, MPV_RENDER_API_TYPE_OPENGL},
@@ -290,13 +339,13 @@ static void vpm_video_player_mpv_init(VpmVideoPlayerMpv *widget) {
        &(mpv_opengl_init_params){
            .get_proc_address = get_proc_address,
        }},
-
       {MPV_RENDER_PARAM_ADVANCED_CONTROL, &(int){0}},
-      {0}};
+      get_render_param_display(),
+      {MPV_RENDER_PARAM_INVALID}};
 
   mpv_render_context_create(&mpv_ctx->render_context, mpv_ctx->handle, params);
 
-  mpv_set_wakeup_callback(mpv_ctx->handle, mpv_update_callback, widget);
+  mpv_set_wakeup_callback(mpv_ctx->handle, mpv_wakeup_callback, widget);
   mpv_render_context_set_update_callback(mpv_ctx->render_context,
                                          mpv_update_callback, widget);
 
@@ -309,37 +358,28 @@ static void vpm_video_player_mpv_init(VpmVideoPlayerMpv *widget) {
   mpv_observe_property(mpv_ctx->handle, 0, "seeking", MPV_FORMAT_FLAG);
   mpv_observe_property(mpv_ctx->handle, 0, "core-idle", MPV_FORMAT_FLAG);
   mpv_observe_property(mpv_ctx->handle, 0, "current-ao", MPV_FORMAT_STRING);
+  mpv_observe_property(mpv_ctx->handle, 0, "hwdec-current", MPV_FORMAT_STRING);
+  mpv_observe_property(mpv_ctx->handle, 0, "deinterlace-active",
+                       MPV_FORMAT_FLAG);
   mpv_observe_property(mpv_ctx->handle, 0, "pause", MPV_FORMAT_FLAG);
 
-  g_signal_connect(&widget->parent, "realize", G_CALLBACK(realize), NULL);
   g_signal_connect(&widget->parent, "render", G_CALLBACK(render), mpv_ctx);
   g_signal_connect(&widget->parent, "resize", G_CALLBACK(resize), mpv_ctx);
   g_signal_connect(&widget->parent, "destroy", G_CALLBACK(destroy), mpv_ctx);
+
+  g_signal_emit(widget, signals[SIGNAL_INITIALIZED], 0);
 }
 
-GtkWidget *vpm_video_player_mpv_new() {
-  return g_object_new(vpm_video_player_mpv_get_type(), NULL);
+static void vpm_video_player_mpv_init(VpmVideoPlayerMpv *widget) {
+  setlocale(LC_NUMERIC, "C");
+
+  g_signal_connect(&widget->parent, "realize", G_CALLBACK(realize), widget);
 }
 
-gboolean render(GtkGLArea *widget, GdkGLContext *ctx, gpointer data) {
-  struct MpvCtx *mpv_ctx = (struct MpvCtx *)data;
-
-  if ((mpv_render_context_update(mpv_ctx->render_context) &
-       MPV_RENDER_UPDATE_FRAME)) {
-    gint fbo = -1;
-    glGetIntegerv(GL_FRAMEBUFFER_BINDING, &fbo);
-
-    mpv_opengl_fbo opengl_fbo = {fbo, mpv_ctx->width, mpv_ctx->height, 0};
-    mpv_render_param params[] = {{MPV_RENDER_PARAM_OPENGL_FBO, &opengl_fbo},
-                                 {MPV_RENDER_PARAM_FLIP_Y, &(int){1}},
-                                 {MPV_RENDER_PARAM_INVALID, NULL}};
-
-    mpv_render_context_render(mpv_ctx->render_context, params);
-  }
-
-  gtk_gl_area_queue_render(widget);
-
-  return TRUE;
+int vpm_video_player_mpv_set_property_string(VpmVideoPlayerMpv *self,
+                                             const char *name,
+                                             const char *value) {
+  return mpv_set_property_string(self->mpv_ctx->handle, name, value);
 }
 
 void vpm_video_player_mpv_play_uri(VpmVideoPlayerMpv *self, const char *uri) {

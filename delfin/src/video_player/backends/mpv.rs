@@ -6,15 +6,15 @@ use std::{
 
 use glib::SignalHandlerId;
 use relm4::gtk::{self, glib, prelude::*};
-use tracing::debug;
+use tracing::{debug, error};
 use uuid::Uuid;
 use video_player_mpv::{Track, TrackType, VideoPlayerMpv};
 
 use crate::{tr, utils::rgba::RGBA};
 
 use super::{
-    AudioTrack, PlayerState, PlayerStateChangedCallback, SubtitleTrack, VideoPlayerBackend,
-    VideoPlayerSubtitleFont,
+    AudioTrack, Deinterlace, PlayerState, PlayerStateChangedCallback, SubtitleTrack,
+    VideoPlayerBackend, VideoPlayerSubtitleFont,
 };
 
 fn uuid() -> Uuid {
@@ -113,9 +113,29 @@ impl VideoPlayerBackendMpv {
     fn set_player_state(&mut self, state: PlayerState) {
         set_player_state!(self.state, self.player_state_changed_callbacks, state);
     }
+
+    pub fn set_property_string(&self, name: &str, value: &str) {
+        let res = self.widget.set_property_string(name, value);
+        if res != 0 {
+            error!("Error setting property {name} to {value}: {res}");
+        }
+    }
+
+    pub fn connect_current_hwdec_updated(
+        &self,
+        callback: Box<dyn Fn(&str) + Send + Sync + 'static>,
+    ) {
+        self.widget.connect_current_hwdec(move |_, val| {
+            callback(val);
+        });
+    }
 }
 
 impl VideoPlayerBackend for VideoPlayerBackendMpv {
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
+
     fn widget(&self) -> &gtk::Widget {
         self.widget.upcast_ref()
     }
@@ -194,6 +214,17 @@ impl VideoPlayerBackend for VideoPlayerBackendMpv {
         self.widget.set_playback_speed(playback_speed);
     }
 
+    fn set_deinterlace(&self, deinterlace: Deinterlace) {
+        self.widget.set_property_string(
+            "deinterlace",
+            match deinterlace {
+                Deinterlace::Auto => "auto",
+                Deinterlace::On => "yes",
+                Deinterlace::Off => "no",
+            },
+        );
+    }
+
     fn current_subtitle_track(&self) -> Option<usize> {
         match self.widget.current_subtitle_track() {
             id @ 0.. => Some(id as usize),
@@ -246,6 +277,17 @@ impl VideoPlayerBackend for VideoPlayerBackendMpv {
         player.set_subtitle_font_size(font.size as u32);
         player.set_subtitle_font_bold(font.bold);
         player.set_subtitle_font_italic(font.italic);
+    }
+
+    fn connect_initialized(&mut self, callback: Box<dyn Fn() + Send + 'static>) -> Uuid {
+        let id = uuid();
+        self.signal_handler_ids.insert(
+            id,
+            self.widget.connect_initialized(move |_| {
+                callback();
+            }),
+        );
+        id
     }
 
     fn connect_end_of_stream(&mut self, callback: Box<dyn Fn() + Send + 'static>) -> Uuid {
@@ -358,6 +400,21 @@ impl VideoPlayerBackend for VideoPlayerBackendMpv {
                     }
 
                     callback(audio_tracks);
+                }),
+        );
+        id
+    }
+
+    fn connect_deinterlace_active_updated(
+        &mut self,
+        callback: Box<dyn Fn(bool) + Send + Sync + 'static>,
+    ) -> Uuid {
+        let id = uuid();
+        self.signal_handler_ids.insert(
+            id,
+            self.widget
+                .connect_deinterlace_active(move |_, deinterlace_active| {
+                    callback(deinterlace_active);
                 }),
         );
         id

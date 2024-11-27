@@ -20,6 +20,10 @@ prefs-general-restore-most-recent =
     .title = Sign in automatically when { app-name } starts
     .subtitle = On startup, you will be signed in to your most recently used account
 
+prefs-general-use-episode-image =
+    .title = Use episode images in Next Up and Continue Watching sections
+    .subtitle = Next Up and Continue Watching sections will use episode images as thumbnails instead of the primary thumbnail of the show.
+
 # Interface
 # =========
 
@@ -101,6 +105,18 @@ prefs-vp-jellyscrub =
 # =====
 
 prefs-vp-other = Other
+prefs-vp-mpv-hwdec =
+    .title = Hardware decoding
+    .subtitle =
+        Hardware decoding can improve playback performance.
+        Choose "{ prefs-vp-mpv-hwdec-options.auto-safe }" or "{ prefs-vp-mpv-hwdec-options.off }" if you're experiencing issues.
+        For more info, refer to the <a href="{ $mpvManualUrl }">MPV manual</a>.
+prefs-vp-mpv-hwdec-options =
+    .auto = Auto
+    .auto-copy = Auto (copy)
+    .auto-safe = Auto (safe)
+    .custom = Custom
+    .off = Off
 prefs-vp-experimental =
     .title = Experimental preferences
     .subtitle =

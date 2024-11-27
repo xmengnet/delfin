@@ -1,10 +1,10 @@
-use std::{cell::RefCell, sync::Arc, time::Duration};
+use std::{cell::RefCell, sync::Arc};
 
+use relm4::gtk::glib;
 use serde::{Deserialize, Serialize};
-use serde_repr::{Deserialize_repr, Serialize_repr};
-use tracing::warn;
 
 use crate::{
+    tr,
     utils::round::round_one_place,
     video_player::backends::{
         mpv::VideoPlayerBackendMpv, VideoPlayerBackend, VideoPlayerSubtitleFont,
@@ -18,8 +18,8 @@ pub struct VideoPlayerConfig {
     pub volume: f64,
     pub muted: bool,
 
-    pub skip_backwards_amount: VideoPlayerSkipAmount,
-    pub skip_forwards_amount: VideoPlayerSkipAmount,
+    pub skip_backwards_amount: usize,
+    pub skip_forwards_amount: usize,
     pub on_left_click: VideoPlayerOnLeftClick,
     pub duration_display: DurationDisplay,
 
@@ -31,6 +31,9 @@ pub struct VideoPlayerConfig {
 
     pub backend: VideoPlayerBackendPreference,
     pub hls_playback: bool,
+    pub deinterlace: Deinterlace,
+
+    pub mpv_prefs: MpvPrefs,
 }
 
 impl Default for VideoPlayerConfig {
@@ -40,32 +43,23 @@ impl Default for VideoPlayerConfig {
             volume: 1.0,
             muted: false,
 
-            skip_backwards_amount: VideoPlayerSkipAmount::Ten,
-            skip_forwards_amount: VideoPlayerSkipAmount::Thirty,
+            skip_backwards_amount: 10,
+            skip_forwards_amount: 30,
             on_left_click: VideoPlayerOnLeftClick::default(),
             duration_display: DurationDisplay::default(),
 
             subtitles: VideoPlayerSubtitlesConfig::default(),
 
-            backend: VideoPlayerBackendPreference::default(),
-            hls_playback: false,
             intro_skipper: true,
             intro_skipper_auto_skip: true,
             jellyscrub: true,
+
+            backend: VideoPlayerBackendPreference::default(),
+            hls_playback: false,
+            deinterlace: Deinterlace::default(),
+
+            mpv_prefs: MpvPrefs::default(),
         }
-    }
-}
-
-#[derive(Debug, Deserialize_repr, Serialize_repr, PartialEq, Clone, Copy)]
-#[repr(u8)]
-pub enum VideoPlayerSkipAmount {
-    Ten = 10,
-    Thirty = 30,
-}
-
-impl From<VideoPlayerSkipAmount> for Duration {
-    fn from(value: VideoPlayerSkipAmount) -> Self {
-        Duration::from_secs(value as u64)
     }
 }
 
@@ -117,7 +111,7 @@ impl From<VideoPlayerBackendPreference> for Arc<RefCell<dyn VideoPlayerBackend>>
 
                 #[cfg(not(feature = "gst"))]
                 {
-                    warn!("GStreamer backend not available, falling back to MPV backend");
+                    tracing::warn!("GStreamer backend not available, falling back to MPV backend");
                     Arc::<RefCell<VideoPlayerBackendMpv>>::default()
                 }
             }
@@ -137,6 +131,75 @@ impl DurationDisplay {
         match self {
             Self::Total => Self::Remaining,
             Self::Remaining => Self::Total,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq, glib::Variant)]
+pub enum Deinterlace {
+    Auto,
+    On,
+    #[default]
+    Off,
+}
+
+#[derive(Debug, Default, Deserialize, Serialize, Clone, PartialEq)]
+pub struct MpvPrefs {
+    pub hardware_decoding: MpvHardwareDecoding,
+    // We store the custom string separately so the user doesn't lose it when swapping between the
+    // available options
+    pub hardware_decoding_custom: String,
+}
+
+#[derive(Debug, Default, Deserialize, Serialize, Clone, Copy, PartialEq, glib::Variant)]
+pub enum MpvHardwareDecoding {
+    Auto = 0,
+    AutoCopy,
+    #[default]
+    AutoSafe,
+    Custom,
+    Off,
+}
+
+impl MpvHardwareDecoding {
+    pub fn label(self) -> String {
+        match self {
+            Self::Auto => tr!("prefs-vp-mpv-hwdec-options.auto").into(),
+            Self::AutoCopy => tr!("prefs-vp-mpv-hwdec-options.auto-copy").into(),
+            Self::AutoSafe => tr!("prefs-vp-mpv-hwdec-options.auto-safe").into(),
+            Self::Custom => tr!("prefs-vp-mpv-hwdec-options.custom").into(),
+            Self::Off => tr!("prefs-vp-mpv-hwdec-options.off").into(),
+        }
+    }
+}
+
+impl From<u32> for MpvHardwareDecoding {
+    fn from(value: u32) -> Self {
+        match value {
+            0 => Self::Auto,
+            1 => Self::AutoCopy,
+            2 => Self::AutoSafe,
+            3 => Self::Custom,
+            4 => Self::Off,
+            _ => unreachable!("Hardare decoding option {value} does not exist"),
+        }
+    }
+}
+
+impl From<MpvHardwareDecoding> for u32 {
+    fn from(value: MpvHardwareDecoding) -> Self {
+        value as u32
+    }
+}
+
+impl MpvPrefs {
+    pub fn get_hardware_decoding(&self) -> String {
+        match self.hardware_decoding {
+            MpvHardwareDecoding::Auto => "auto".into(),
+            MpvHardwareDecoding::AutoCopy => "auto-copy".into(),
+            MpvHardwareDecoding::AutoSafe => "auto-safe".into(),
+            MpvHardwareDecoding::Custom => self.hardware_decoding_custom.to_owned(),
+            MpvHardwareDecoding::Off => "no".into(),
         }
     }
 }

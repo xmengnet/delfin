@@ -134,6 +134,17 @@ impl VideoPlayerMpv {
         }
     }
 
+    #[doc(alias = "vpm_video_player_mpv_set_property_string")]
+    pub fn set_property_string(&self, name: &str, value: &str) -> i32 {
+        unsafe {
+            ffi::vpm_video_player_mpv_set_property_string(
+                self.to_glib_none().0,
+                name.to_glib_none().0,
+                value.to_glib_none().0,
+            )
+        }
+    }
+
     #[doc(alias = "vpm_video_player_mpv_set_subtitle_background_colour")]
     pub fn set_subtitle_background_colour(&self, colour: &str) {
         unsafe {
@@ -274,6 +285,60 @@ impl VideoPlayerMpv {
         }
     }
 
+    #[doc(alias = "current-hwdec")]
+    pub fn connect_current_hwdec<F: Fn(&Self, &str) + 'static>(&self, f: F) -> SignalHandlerId {
+        unsafe extern "C" fn current_hwdec_trampoline<F: Fn(&VideoPlayerMpv, &str) + 'static>(
+            this: *mut ffi::VpmVideoPlayerMpv,
+            object: *mut libc::c_char,
+            f: glib::ffi::gpointer,
+        ) {
+            let f: &F = &*(f as *const F);
+            f(
+                &from_glib_borrow(this),
+                &glib::GString::from_glib_borrow(object),
+            )
+        }
+        unsafe {
+            let f: Box_<F> = Box_::new(f);
+            connect_raw(
+                self.as_ptr() as *mut _,
+                b"current-hwdec\0".as_ptr() as *const _,
+                Some(std::mem::transmute::<_, unsafe extern "C" fn()>(
+                    current_hwdec_trampoline::<F> as *const (),
+                )),
+                Box_::into_raw(f),
+            )
+        }
+    }
+
+    #[doc(alias = "deinterlace-active")]
+    pub fn connect_deinterlace_active<F: Fn(&Self, bool) + 'static>(
+        &self,
+        f: F,
+    ) -> SignalHandlerId {
+        unsafe extern "C" fn deinterlace_active_trampoline<
+            F: Fn(&VideoPlayerMpv, bool) + 'static,
+        >(
+            this: *mut ffi::VpmVideoPlayerMpv,
+            object: glib::ffi::gboolean,
+            f: glib::ffi::gpointer,
+        ) {
+            let f: &F = &*(f as *const F);
+            f(&from_glib_borrow(this), from_glib(object))
+        }
+        unsafe {
+            let f: Box_<F> = Box_::new(f);
+            connect_raw(
+                self.as_ptr() as *mut _,
+                b"deinterlace-active\0".as_ptr() as *const _,
+                Some(std::mem::transmute::<_, unsafe extern "C" fn()>(
+                    deinterlace_active_trampoline::<F> as *const (),
+                )),
+                Box_::into_raw(f),
+            )
+        }
+    }
+
     #[doc(alias = "duration-updated")]
     pub fn connect_duration_updated<F: Fn(&Self, f64) + 'static>(&self, f: F) -> SignalHandlerId {
         unsafe extern "C" fn duration_updated_trampoline<F: Fn(&VideoPlayerMpv, f64) + 'static>(
@@ -313,6 +378,28 @@ impl VideoPlayerMpv {
                 b"end-of-file\0".as_ptr() as *const _,
                 Some(std::mem::transmute::<_, unsafe extern "C" fn()>(
                     end_of_file_trampoline::<F> as *const (),
+                )),
+                Box_::into_raw(f),
+            )
+        }
+    }
+
+    #[doc(alias = "initialized")]
+    pub fn connect_initialized<F: Fn(&Self) + 'static>(&self, f: F) -> SignalHandlerId {
+        unsafe extern "C" fn initialized_trampoline<F: Fn(&VideoPlayerMpv) + 'static>(
+            this: *mut ffi::VpmVideoPlayerMpv,
+            f: glib::ffi::gpointer,
+        ) {
+            let f: &F = &*(f as *const F);
+            f(&from_glib_borrow(this))
+        }
+        unsafe {
+            let f: Box_<F> = Box_::new(f);
+            connect_raw(
+                self.as_ptr() as *mut _,
+                b"initialized\0".as_ptr() as *const _,
+                Some(std::mem::transmute::<_, unsafe extern "C" fn()>(
+                    initialized_trampoline::<F> as *const (),
                 )),
                 Box_::into_raw(f),
             )

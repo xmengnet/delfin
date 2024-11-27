@@ -35,7 +35,16 @@ vp-fullscreen-tooltip =
         [true] Teljes képernyő
        *[false] Kilépés a teljes képernyőből
     }
-vp-next-up-starting = A következő epizód { $remaining } másodperc múlva indul
+vp-next-up-starting = A következő epizód { $remaining } másodperc múlva indul…
 vp-next-up-action =
     .play = Lejátszás most
     .hide = Elrejtés
+vp-unnamed-item = Névtelen elem
+vp-subtitle-track-off = Nincs
+vp-subtitle-track-external = Külső felirat
+vp-playback-speed-tooltip = Lejátszási sebesség
+vp-playback-speed-normal = Normál
+vp-skip-intro =
+    .manual = Bevezető átugrása
+    .auto = Bevezető átugrása { $seconds } másodperc múlva…
+vp-playback-speed-toast = Lejátszási sebesség: { $speed }x

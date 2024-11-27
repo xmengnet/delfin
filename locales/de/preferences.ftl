@@ -39,6 +39,7 @@ prefs-vp-jellyscrub =
     .subtitle =
         Zeige Vorschaubilder wenn du mit dem Mauszeiger über die Wiedergabeleiste fährst.
         Hierfür muss das <a href="{ $jellyscrubUrl }">Jellyscrub</a>-Plugin auf deinem Server installiert sein.
+        Ansonsten wird Jellyfin’s natives Trickplay auf unterstützten Servern benutzt werden.
 prefs-vp-on-left-click =
     .title = Aktion bei Mausklick
     .subtitle = Was passiert bei einem Linksklick im Videoplayer
@@ -87,3 +88,6 @@ prefs-vp-intro-skipper =
 prefs-general-restore-most-recent =
     .title = Beim Start von { app-name } automatisch anmelden
     .subtitle = Beim Start wirst du mit dem letzten verwendeten Konto angemeldet
+prefs-general-use-episode-image =
+    .title = Episodenbilder in den Abschnitten „Nächste“ und „Weitergucken“ verwenden
+    .subtitle = „Nächste“ und „Weitergucken“ werden Epoisodenbilder als Thumbnails benutzen, und nicht das Haupt-Thumbnail der Serie.

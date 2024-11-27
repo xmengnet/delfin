@@ -11,6 +11,7 @@ use tracing::error;
 
 use crate::{
     app::{AppInput, APP_BROKER},
+    globals::CONFIG,
     jellyfin_api::api_client::ApiClient,
     tr,
     utils::{display_years::DisplayYears, item_name::ItemName, playable::get_next_playable_media},
@@ -180,6 +181,17 @@ impl AsyncComponent for MediaTile {
                 #[watch]
                 set_markup: &model.get_item_label(),
 
+                set_has_tooltip: true,
+                connect_query_tooltip[item_label] => move |_, _, _, _, tooltip| {
+                    let label = gtk::Label::builder()
+                        .use_markup(true)
+                        .label(&item_label)
+                        .justify(gtk::Justification::Center)
+                        .build();
+                    tooltip.set_custom(Some(&label));
+                    true
+                },
+
                 add_controller = gtk::GestureClick {
                     connect_released[sender] => move |_, _, _, _| {
                         sender.input(MediaTileInput::ShowDetails);
@@ -196,11 +208,8 @@ impl AsyncComponent for MediaTile {
     ) -> AsyncComponentParts<Self> {
         let (media, tile_display, api_client) = init;
 
-        let model = MediaTile {
-            media: media.clone(),
-            api_client: api_client.clone(),
-            thumbnail: None,
-        };
+        let model = Self::new(media.clone(), api_client.clone());
+        let item_label = model.get_item_label();
 
         let widgets = view_output!();
 
@@ -237,7 +246,7 @@ impl AsyncComponent for MediaTile {
                                 if let Some(name) = self.media.name.as_ref() {
                                     message += &format!(" for {name}");
                                 }
-                                APP_BROKER.send(AppInput::Toast(message))
+                                APP_BROKER.send(AppInput::Toast(message, None))
                             }
                         };
                     }
@@ -271,6 +280,14 @@ impl AsyncComponent for MediaTile {
 }
 
 impl MediaTile {
+    pub fn new(media: BaseItemDto, api_client: Arc<ApiClient>) -> Self {
+        Self {
+            media,
+            api_client,
+            thumbnail: None,
+        }
+    }
+
     fn get_item_label(&self) -> String {
         match (
             self.media
@@ -303,14 +320,26 @@ async fn get_thumbnail(
     tile_display: &MediaTileDisplay,
 ) -> Option<gdk::Texture> {
     let img_url = match tile_display {
-        MediaTileDisplay::Wide => api_client.get_parent_or_item_backdrop_url(media),
+        MediaTileDisplay::Wide => {
+            let config = CONFIG.read();
+            let aspect_ratio_good = media.primary_image_aspect_ratio.unwrap_or_default() > 1.5;
+
+            if config.general.use_episode_image && aspect_ratio_good {
+                api_client.get_episode_primary_image_url(media, tile_display.height())
+            } else if aspect_ratio_good {
+                api_client.get_parent_or_item_thumbnail_url(media, tile_display.height())
+            } else {
+                api_client.get_episode_thumbnail_or_backdrop_url(media, tile_display.height())
+            }
+        }
         MediaTileDisplay::Cover | MediaTileDisplay::CoverLarge => {
-            api_client.get_parent_or_item_thumbnail_url(media)
+            api_client.get_parent_or_item_primary_image_url(media)
         }
         MediaTileDisplay::CollectionWide | MediaTileDisplay::Buttons => {
             api_client.get_collection_thumbnail_url(media)
         }
     };
+
     let img_url = match img_url {
         Ok(img_url) => img_url,
         _ => return None,
