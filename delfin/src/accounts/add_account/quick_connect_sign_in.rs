@@ -1,4 +1,5 @@
 use adw::prelude::*;
+use gtk::gdk;
 use relm4::prelude::*;
 use uuid::Uuid;
 
@@ -16,6 +17,7 @@ pub(crate) struct QuickConnectSignIn {
 #[derive(Debug)]
 pub(crate) enum QuickConnectSignInInput {
     SetQuickConnectCode(String),
+    CopyCodeToClipboard,
 }
 
 #[derive(Debug)]
@@ -46,10 +48,23 @@ impl Component for QuickConnectSignIn {
 
             #[transition = "Crossfade"]
             if let Some(code) = model.quick_connect_code.as_ref() {
-                gtk::Label {
-                    add_css_class: "title-1",
-                    #[watch]
-                    set_label: &code,
+                gtk::Box {
+                    set_halign: gtk::Align::Center,
+                    set_spacing: 8,
+
+                    gtk::Label {
+                        add_css_class: "title-1",
+                        #[watch]
+                        set_label: &code,
+                    },
+
+                    gtk::Button::from_icon_name("copy") {
+                        add_css_class: "circular",
+                        set_tooltip: "Copy code to clipboard",
+                        connect_clicked[sender] => move |_| {
+                            sender.input(QuickConnectSignInInput::CopyCodeToClipboard);
+                        },
+                    },
                 }
             } else {
                 gtk::Spinner {
@@ -105,10 +120,23 @@ impl Component for QuickConnectSignIn {
         ComponentParts { model, widgets }
     }
 
-    fn update(&mut self, message: Self::Input, _sender: ComponentSender<Self>, _root: &Self::Root) {
+    fn update(&mut self, message: Self::Input, sender: ComponentSender<Self>, _root: &Self::Root) {
         match message {
             QuickConnectSignInInput::SetQuickConnectCode(code) => {
                 self.quick_connect_code = Some(code);
+            }
+            QuickConnectSignInInput::CopyCodeToClipboard => {
+                if let (Some(code), Some(display)) =
+                    (&self.quick_connect_code, gdk::Display::default())
+                {
+                    display.clipboard().set_text(code);
+                    sender
+                        .output(QuickConnectSignInOutput::Toast(
+                            "Code copied to clipboard".into(),
+                            2,
+                        ))
+                        .unwrap();
+                }
             }
         }
     }
