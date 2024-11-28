@@ -87,6 +87,7 @@ pub async fn authenticate_by_name(
         }
     }
 }
+
 pub async fn authenticate_pin_init(url: &str, device_id: &Uuid) -> Result<QuickConnectProgressRes> {
     let client = get_unauthed_client();
     let initiate_url: String = httpify(url);
@@ -100,6 +101,7 @@ pub async fn authenticate_pin_init(url: &str, device_id: &Uuid) -> Result<QuickC
         .json()
         .await?)
 }
+
 pub async fn authenticate_by_pin(
     url: &str,
     device_id: &Uuid,
@@ -141,6 +143,7 @@ pub async fn authenticate_by_pin(
 
     Ok(auth_res)
 }
+
 pub async fn get_user_avatar(url: &str, user_id: &Uuid) -> Result<VecDeque<u8>> {
     let client = get_unauthed_client();
 

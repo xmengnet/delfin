@@ -26,6 +26,7 @@ pub struct AddAccountDialog {
     username: String,
     password: String,
     valid: ValidationState,
+    quick_connect_code: Option<String>,
 }
 
 #[derive(Debug)]
@@ -35,8 +36,8 @@ pub enum AddAccountInput {
     PasswordChanged(String),
     QuickConnectEnabled,
     SignIn,
-    ShowQuickConnectScreen,
-    ShowUsernamePasswordScreen,
+    SetQuickConnectCode(String),
+    CancelQuickConnect,
 }
 
 #[derive(Debug)]
@@ -58,86 +59,105 @@ impl Component for AddAccountDialog {
     type CommandOutput = AddAccountCommandOutput;
 
     view! {
-            adw::Window {
-                set_application: Some(&relm4::main_application()),
-                set_title: Some(tr!("account-list-add-account-title")),
-                set_modal: true,
-                set_visible: true,
+        adw::Window {
+            set_application: Some(&relm4::main_application()),
+            set_title: Some(tr!("account-list-add-account-title")),
+            set_modal: true,
+            set_visible: true,
+
+            #[wrap(Some)]
+            set_content = &adw::ToolbarView {
+                add_top_bar = &adw::HeaderBar {},
 
                 #[wrap(Some)]
-                set_content = &adw::ToolbarView {
-                    add_top_bar = &adw::HeaderBar {},
-
-                    #[wrap(Some)]
-                    set_content = &gtk::Stack {
-                        #[name = "username_password_screen"]
-                        gtk::Box {
-
+                #[name = "stack"]
+                set_content = &gtk::Stack {
+                    #[name = "username_password"]
+                    gtk::Box {
                         adw::Clamp {
-                        set_margin_all: 20,
+                            set_margin_all: 20,
 
-                        #[local_ref]
-                        toaster -> adw::ToastOverlay {
-                            gtk::Box {
-                                set_orientation: gtk::Orientation::Vertical,
-                                set_spacing: 20,
+                            #[local_ref]
+                            toaster -> adw::ToastOverlay {
+                                gtk::Box {
+                                    set_orientation: gtk::Orientation::Vertical,
+                                    set_spacing: 20,
 
-                                adw::PreferencesGroup {
-                                    adw::ActionRow {
-                                        set_title: tr!("account-list-quick-connect.title"),
-                                        set_subtitle: tr!("account-list-quick-connect.subtitle"),
-                                        set_activatable: true,
-                                        connect_activated[sender] => move |_| {
-                                            sender.input(AddAccountInput::QuickConnectEnabled);
+                                    adw::PreferencesGroup {
+                                        adw::EntryRow {
+                                            set_title: tr!("account-list-add-account-username"),
+                                            set_activates_default: true,
+                                            connect_changed[sender] => move |entry| {
+                                                sender.input(AddAccountInput::UsernameChanged(entry.text().to_string()))
+                                            },
                                         },
-                                        add_suffix = &gtk::Image {
-                                            set_icon_name: Some("go-next-symbolic")
+                                        adw::PasswordEntryRow {
+                                            set_title: tr!("account-list-add-account-password"),
+                                            set_activates_default: true,
+                                            connect_changed[sender] => move |entry| {
+                                                sender.input(AddAccountInput::PasswordChanged(entry.text().to_string()))
+                                            },
+                                        },
+                                    },
+
+                                    #[transition = "Crossfade"]
+                                    append = if matches!(model.valid, ValidationState::Invalid) {
+                                        gtk::Box::new(gtk::Orientation::Vertical, 20) {
+                                            set_halign: gtk::Align::Center,
+
+                                            #[name = "submit_btn"]
+                                            gtk::Button {
+                                                set_halign: gtk::Align::Fill,
+                                                set_label: tr!("account-list-add-account-submit-button"),
+                                                add_css_class: "pill",
+                                                add_css_class: "suggested-action",
+                                                #[watch]
+                                                set_sensitive: !model.username.is_empty(),
+                                                connect_clicked[sender] => move |_| {
+                                                    sender.input(AddAccountInput::SignIn);
+                                                }
+                                            },
+                                            #[name = "quick_connect_btn"]
+                                            gtk::Button {
+                                                set_halign: gtk::Align::Fill,
+                                                set_label: "Quick Connect",
+                                                add_css_class: "pill",
+                                                connect_clicked[sender] => move |_| {
+                                                    sender.input(AddAccountInput::QuickConnectEnabled);
+                                                }
+                                            },
                                         }
+                                    } else {
+                                        gtk::Spinner { set_spinning: true }
                                     },
-                                    adw::EntryRow {
-                                        set_title: tr!("account-list-add-account-username"),
-                                        set_activates_default: true,
-                                        connect_changed[sender] => move |entry| {
-                                            sender.input(AddAccountInput::UsernameChanged(entry.text().to_string()))
-                                        },
-                                    },
-                                    adw::PasswordEntryRow {
-                                        set_title: tr!("account-list-add-account-password"),
-                                        set_activates_default: true,
-                                        connect_changed[sender] => move |entry| {
-                                            sender.input(AddAccountInput::PasswordChanged(entry.text().to_string()))
-                                        },
-                                    },
-                                },
-
-                                #[transition = "Crossfade"]
-                                append = if matches!(model.valid, ValidationState::Invalid) {
-                                    #[name = "submit_btn"]
-                                    gtk::Button {
-                                        set_halign: gtk::Align::Center,
-                                        set_label: tr!("account-list-add-account-submit-button"),
-                                        add_css_class: "pill",
-                                        add_css_class: "suggested-action",
-                                        #[watch]
-                                        set_sensitive: !model.username.is_empty(),
-                                        connect_clicked[sender] => move |_| {
-                                            sender.input(AddAccountInput::SignIn);
-                                        }
-                                    }
-                                } else {
-                                    gtk::Spinner { set_spinning: true }
                                 },
                             },
                         },
                     },
-                    #[name = "quick_connect_screen"]
-                    gtk::Box {
 
-                    }
+                    #[name = "quick_connect"]
+                    gtk::Box::new(gtk::Orientation::Vertical, 20) {
+                        set_valign: gtk::Align::Center,
+
+                        gtk::Label::new(Some("Enter the following code to quick connect:")),
+                        gtk::Label {
+                            add_css_class: "title-1",
+                            #[watch]
+                            set_label: model.quick_connect_code.as_ref().unwrap_or(&"".into()),
+                        },
+                        gtk::Button::with_label("Cancel") {
+                            add_css_class: "pill",
+                            add_css_class: "destructive-action",
+                            set_halign: gtk::Align::Center,
+
+                            connect_clicked[sender] => move |_| {
+                                sender.input(AddAccountInput::CancelQuickConnect);
+                            },
+                        },
+                    },
                 },
-            }
+            },
         }
-    }
     }
 
     fn init(
@@ -152,45 +172,53 @@ impl Component for AddAccountDialog {
             username: String::new(),
             password: String::new(),
             valid: ValidationState::default(),
+            quick_connect_code: None,
         };
         let toaster = &model.toaster;
         let widgets = view_output!();
-        let stack = &widgets.stack;
-        stack.set_visible_child(&widgets.username_password_screen);
         root.set_default_widget(Some(&widgets.submit_btn));
         ComponentParts { model, widgets }
     }
 
-    fn update(&mut self, message: Self::Input, sender: ComponentSender<Self>, _root: &Self::Root) {
+    fn update_with_view(
+        &mut self,
+        widgets: &mut Self::Widgets,
+        message: Self::Input,
+        sender: ComponentSender<Self>,
+        _root: &Self::Root,
+    ) {
         match message {
-            AddAccountInput::ShowQuickConnectScreen => {
-                let stack = &self.widgets.stack;
-                stack.set_visible_child(&self.widgets.quick_connect_screen);
-            }
-            AddAccountInput::ShowUsernamePasswordScreen => {
-                let stack = &self.widgets.stack;
-                stack.set_visible_child(&self.widgets.quick_connect_page);
-            }
             AddAccountInput::QuickConnectEnabled => {
+                widgets.stack.set_visible_child(&widgets.quick_connect);
+
                 self.valid = ValidationState::Loading;
                 let url = self.server.url.clone();
-                let sender_clone = sender.clone();
                 let device_id = self.device_id;
-                sender.oneshot_command(async move {
-                    match authenticate_pin_init(&url, &device_id).await {
-                        Ok(auth_info) => {
-                            sender_clone.input(AddAccountInput::Toast(
-                                format!("Enter code {} on another device", auth_info.code), // change this to a translation later!
-                                300,
-                            )); // translate this?
-                            match authenticate_by_pin(&url, &device_id, &auth_info.secret).await {
-                                Ok(response) => AddAccountCommandOutput::SignInSuccess(response),
-                                Err(err) => AddAccountCommandOutput::SignInFail(err),
+                sender.oneshot_command({
+                    let sender = sender.clone();
+                    async move {
+                        match authenticate_pin_init(&url, &device_id).await {
+                            Ok(auth_info) => {
+                                sender.input(AddAccountInput::SetQuickConnectCode(auth_info.code));
+                                match authenticate_by_pin(&url, &device_id, &auth_info.secret).await
+                                {
+                                    Ok(response) => {
+                                        AddAccountCommandOutput::SignInSuccess(response)
+                                    }
+                                    Err(err) => AddAccountCommandOutput::SignInFail(err),
+                                }
                             }
+                            Err(err) => AddAccountCommandOutput::SignInFail(err),
                         }
-                        Err(err) => AddAccountCommandOutput::SignInFail(err),
                     }
                 });
+            }
+            AddAccountInput::SetQuickConnectCode(code) => {
+                self.quick_connect_code = Some(code);
+            }
+            AddAccountInput::CancelQuickConnect => {
+                widgets.stack.set_visible_child(&widgets.username_password);
+                // TODO: actually cancel
             }
             AddAccountInput::Toast(message, duration) => {
                 let toast = adw::Toast::new(&message);
@@ -215,6 +243,8 @@ impl Component for AddAccountDialog {
                 });
             }
         }
+
+        self.update_view(widgets, sender);
     }
 
     fn update_cmd(
