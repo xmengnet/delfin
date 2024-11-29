@@ -115,7 +115,7 @@ impl Component for AddAccountDialog {
         widgets: &mut Self::Widgets,
         message: Self::Input,
         sender: ComponentSender<Self>,
-        _root: &Self::Root,
+        root: &Self::Root,
     ) {
         match message {
             AddAccountInput::Close => {
@@ -147,6 +147,7 @@ impl Component for AddAccountDialog {
                 sender
                     .output(AddAccountOutput::AccountAdded(account))
                     .unwrap();
+                root.close();
             }
         }
 
