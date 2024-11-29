@@ -2,6 +2,7 @@ mod password_sign_in;
 mod quick_connect_sign_in;
 
 use adw::prelude::*;
+use gtk::glib;
 use password_sign_in::{PasswordSignIn, PasswordSignInOutput};
 use quick_connect_sign_in::{QuickConnectSignIn, QuickConnectSignInOutput};
 use relm4::{adw, gtk, prelude::*, Component, ComponentParts};
@@ -19,6 +20,7 @@ pub struct AddAccountDialog {
 
 #[derive(Debug)]
 pub enum AddAccountInput {
+    Close,
     Toast(String, u32),
     QuickConnect,
     CancelQuickConnect,
@@ -43,6 +45,11 @@ impl Component for AddAccountDialog {
             set_title: Some(tr!("account-list-add-account-title")),
             set_modal: true,
             set_visible: true,
+
+            connect_close_request[sender] => move |_| {
+                sender.input(AddAccountInput::Close);
+                glib::Propagation::Proceed
+            },
 
             #[wrap(Some)]
             set_content = &adw::ToolbarView {
@@ -90,6 +97,9 @@ impl Component for AddAccountDialog {
         _root: &Self::Root,
     ) {
         match message {
+            AddAccountInput::Close => {
+                self.quick_connect_sign_in = None;
+            }
             AddAccountInput::Toast(message, duration) => {
                 let toast = adw::Toast::new(&message);
                 toast.set_timeout(duration);
@@ -109,9 +119,10 @@ impl Component for AddAccountDialog {
                 widgets
                     .stack
                     .set_visible_child(self.password_sign_in.widget());
-                self.quick_connect_sign_in.take();
+                self.quick_connect_sign_in = None;
             }
             AddAccountInput::AccountAdded(account) => {
+                self.quick_connect_sign_in = None;
                 sender
                     .output(AddAccountOutput::AccountAdded(account))
                     .unwrap();

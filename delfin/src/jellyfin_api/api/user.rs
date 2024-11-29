@@ -1,4 +1,4 @@
-use std::{collections::VecDeque, thread, time::Duration};
+use std::collections::VecDeque;
 
 use anyhow::Result;
 use reqwest::{StatusCode, Url};
@@ -16,7 +16,7 @@ use crate::jellyfin_api::{
 pub struct QuickConnectProgressRes {
     pub secret: String,
     pub code: String,
-    authenticated: bool,
+    pub authenticated: bool,
 }
 #[derive(Serialize)]
 #[serde(rename_all = "PascalCase")]
@@ -88,9 +88,12 @@ pub async fn authenticate_by_name(
     }
 }
 
-pub async fn authenticate_pin_init(url: &str, device_id: &Uuid) -> Result<QuickConnectProgressRes> {
+pub async fn authenticate_by_pin_init(
+    url: &str,
+    device_id: &Uuid,
+) -> Result<QuickConnectProgressRes> {
     let client = get_unauthed_client();
-    let initiate_url: String = httpify(url);
+    let initiate_url = httpify(url);
     let initiate_url = format!("{}QuickConnect/Initiate", initiate_url);
 
     Ok(client
@@ -102,46 +105,42 @@ pub async fn authenticate_pin_init(url: &str, device_id: &Uuid) -> Result<QuickC
         .await?)
 }
 
-pub async fn authenticate_by_pin(
+pub async fn authenticate_by_pin_connect(
     url: &str,
     device_id: &Uuid,
     secret: &str,
-) -> Result<AuthenticateByNameRes> {
+) -> Result<QuickConnectProgressRes> {
     let client = get_unauthed_client();
     let connect_url = httpify(url);
     let connect_url = format!("{}QuickConnect/Connect?Secret={}", connect_url, secret);
-    let mut quick_connect_res: QuickConnectProgressRes = client
+
+    Ok(client
         .get(connect_url.clone())
         .header("authorization", get_auth_header(device_id, None))
         .send()
         .await?
         .json()
-        .await?;
+        .await?)
+}
 
-    while !quick_connect_res.authenticated {
-        thread::sleep(Duration::from_secs(1));
-        quick_connect_res = client
-            .get(connect_url.clone())
-            .header("authorization", get_auth_header(device_id, None))
-            .send()
-            .await?
-            .json()
-            .await?;
-    }
+pub async fn authenticate_by_pin_authenticate(
+    url: &str,
+    device_id: &Uuid,
+    secret: &str,
+) -> Result<AuthenticateByNameRes> {
+    let client = get_unauthed_client();
     let authenticate_url = httpify(url);
     let authenticate_url = format!("{}Users/AuthenticateWithQuickConnect", authenticate_url);
-    let auth_res = client
+    Ok(client
         .post(authenticate_url)
         .header("authorization", get_auth_header(device_id, None))
         .json(&AuthenticateByQuickConnectReqBody {
-            secret: quick_connect_res.secret,
+            secret: secret.into(),
         })
         .send()
         .await?
         .json()
-        .await?;
-
-    Ok(auth_res)
+        .await?)
 }
 
 pub async fn get_user_avatar(url: &str, user_id: &Uuid) -> Result<VecDeque<u8>> {
