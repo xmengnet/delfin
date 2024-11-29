@@ -1,6 +1,7 @@
 use std::collections::VecDeque;
 
 use anyhow::Result;
+use jellyfin_api::types::{QuickConnectDto, QuickConnectResult};
 use reqwest::{StatusCode, Url};
 use serde::{Deserialize, Serialize};
 use tracing::error;
@@ -11,18 +12,6 @@ use crate::jellyfin_api::{
     unauthed_client::get_unauthed_client,
     util::{auth_header::get_auth_header, url::httpify},
 };
-#[derive(Deserialize)]
-#[serde(rename_all = "PascalCase")]
-pub struct QuickConnectProgressRes {
-    pub secret: String,
-    pub code: String,
-    pub authenticated: bool,
-}
-#[derive(Serialize)]
-#[serde(rename_all = "PascalCase")]
-struct AuthenticateByQuickConnectReqBody {
-    secret: String,
-}
 
 #[derive(Serialize)]
 #[serde(rename_all = "PascalCase")]
@@ -88,10 +77,7 @@ pub async fn authenticate_by_name(
     }
 }
 
-pub async fn authenticate_by_pin_init(
-    url: &str,
-    device_id: &Uuid,
-) -> Result<QuickConnectProgressRes> {
+pub async fn authenticate_by_pin_init(url: &str, device_id: &Uuid) -> Result<QuickConnectResult> {
     let client = get_unauthed_client();
     let initiate_url = httpify(url);
     let initiate_url = format!("{}QuickConnect/Initiate", initiate_url);
@@ -109,7 +95,7 @@ pub async fn authenticate_by_pin_connect(
     url: &str,
     device_id: &Uuid,
     secret: &str,
-) -> Result<QuickConnectProgressRes> {
+) -> Result<QuickConnectResult> {
     let client = get_unauthed_client();
     let connect_url = httpify(url);
     let connect_url = format!("{}QuickConnect/Connect?Secret={}", connect_url, secret);
@@ -134,7 +120,7 @@ pub async fn authenticate_by_pin_authenticate(
     Ok(client
         .post(authenticate_url)
         .header("authorization", get_auth_header(device_id, None))
-        .json(&AuthenticateByQuickConnectReqBody {
+        .json(&QuickConnectDto {
             secret: secret.into(),
         })
         .send()

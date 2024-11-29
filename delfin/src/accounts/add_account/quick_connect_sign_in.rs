@@ -192,17 +192,21 @@ fn begin_quick_connect(
             }
         };
 
-        sender.input(QuickConnectSignInInput::SetQuickConnectCode(auth_info.code));
+        sender.input(QuickConnectSignInInput::SetQuickConnectCode(
+            auth_info.code.unwrap(),
+        ));
 
         let secret = loop {
             sender.input(QuickConnectSignInInput::SetWaiting);
             tokio::time::sleep(Duration::from_secs(3)).await;
 
             sender.input(QuickConnectSignInInput::SetLoading);
-            match authenticate_by_pin_connect(&url, &device_id, &auth_info.secret).await {
+            match authenticate_by_pin_connect(&url, &device_id, auth_info.secret.as_ref().unwrap())
+                .await
+            {
                 Ok(quick_connect_res) => {
-                    if quick_connect_res.authenticated {
-                        break quick_connect_res.secret;
+                    if quick_connect_res.authenticated.unwrap() {
+                        break quick_connect_res.secret.unwrap();
                     }
                 }
                 Err(err) => {
