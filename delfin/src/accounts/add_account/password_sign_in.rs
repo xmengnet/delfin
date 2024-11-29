@@ -53,8 +53,12 @@ impl Component for PasswordSignIn {
     type CommandOutput = PasswordSignInCommandOutput;
 
     view! {
-        gtk::Box {
-            gtk::Box {
+        adw::NavigationPage {
+            set_title: "Add an Account",
+
+            adw::ToolbarView {
+                add_top_bar = &adw::HeaderBar::default(),
+
                 adw::Clamp {
                     set_margin_all: 20,
 

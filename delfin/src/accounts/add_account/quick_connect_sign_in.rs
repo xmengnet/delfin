@@ -29,7 +29,6 @@ pub(crate) enum QuickConnectSignInInput {
 #[derive(Debug)]
 pub(crate) enum QuickConnectSignInOutput {
     AccountAdded(AuthenticateByNameRes),
-    CancelQuickConnect,
     Toast(String, u32),
 }
 
@@ -41,46 +40,44 @@ impl Component for QuickConnectSignIn {
     type CommandOutput = ();
 
     view! {
-        gtk::Box::new(gtk::Orientation::Vertical, 20) {
-            set_valign: gtk::Align::Center,
+        adw::NavigationPage {
+            set_title: "Quick Connect",
 
-            gtk::Label::new(Some("Enter the following code to quick connect:")),
+            adw::ToolbarView {
+                add_top_bar = &adw::HeaderBar::default(),
 
-            #[transition = "Crossfade"]
-            if let Some(code) = model.quick_connect_code.as_ref() {
-                gtk::Box {
-                    set_halign: gtk::Align::Center,
-                    set_spacing: 8,
+                gtk::Box::new(gtk::Orientation::Vertical, 20) {
+                    set_valign: gtk::Align::Center,
 
-                    gtk::Label {
-                        add_css_class: "title-1",
-                        #[watch]
-                        set_label: &code,
+                    gtk::Label::new(Some("Enter the following code to quick connect:")),
+
+                    #[transition = "Crossfade"]
+                    if let Some(code) = model.quick_connect_code.as_ref() {
+                        gtk::Box {
+                            set_halign: gtk::Align::Center,
+                            set_spacing: 8,
+
+                            gtk::Label {
+                                add_css_class: "title-1",
+                                #[watch]
+                                set_label: &code,
+                            },
+
+                            gtk::Button::from_icon_name("copy") {
+                                add_css_class: "circular",
+                                set_tooltip: "Copy code to clipboard",
+                                connect_clicked[sender] => move |_| {
+                                    sender.input(QuickConnectSignInInput::CopyCodeToClipboard);
+                                },
+                            },
+                        }
+                    } else {
+                        gtk::Spinner {
+                            set_spinning: true,
+                        }
                     },
-
-                    gtk::Button::from_icon_name("copy") {
-                        add_css_class: "circular",
-                        set_tooltip: "Copy code to clipboard",
-                        connect_clicked[sender] => move |_| {
-                            sender.input(QuickConnectSignInInput::CopyCodeToClipboard);
-                        },
-                    },
-                }
-            } else {
-                gtk::Spinner {
-                    set_spinning: true,
-                }
-            },
-
-            gtk::Button::with_label("Cancel") {
-                add_css_class: "pill",
-                add_css_class: "destructive-action",
-                set_halign: gtk::Align::Center,
-
-                connect_clicked[sender] => move |_| {
-                    sender.output(QuickConnectSignInOutput::CancelQuickConnect).unwrap();
                 },
-            },
+            }
         }
     }
 

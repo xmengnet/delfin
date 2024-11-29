@@ -1,6 +1,8 @@
 mod password_sign_in;
 mod quick_connect_sign_in;
 
+use std::fmt::Display;
+
 use adw::prelude::*;
 use gtk::glib;
 use password_sign_in::{PasswordSignIn, PasswordSignInOutput};
@@ -21,15 +23,33 @@ pub struct AddAccountDialog {
 #[derive(Debug)]
 pub enum AddAccountInput {
     Close,
+    PagePopped(Option<String>),
     Toast(String, u32),
     QuickConnect,
-    CancelQuickConnect,
     AccountAdded(AuthenticateByNameRes),
 }
 
 #[derive(Debug)]
 pub enum AddAccountOutput {
     AccountAdded(AuthenticateByNameRes),
+}
+
+pub enum AddAccountPage {
+    Password,
+    QuickConnect,
+}
+
+impl Display for AddAccountPage {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "{}",
+            match self {
+                AddAccountPage::Password => "password",
+                AddAccountPage::QuickConnect => "quick_connect",
+            }
+        )
+    }
 }
 
 #[relm4::component(pub)]
@@ -51,19 +71,20 @@ impl Component for AddAccountDialog {
                 glib::Propagation::Proceed
             },
 
+            #[local_ref]
             #[wrap(Some)]
-            set_content = &adw::ToolbarView {
-                add_top_bar = &adw::HeaderBar {},
+            set_content = toaster -> adw::ToastOverlay {
+                #[name = "navigation"]
+                adw::NavigationView {
+                    add = model.password_sign_in.widget() {
+                        set_tag: Some(&AddAccountPage::Password.to_string()),
+                    },
 
-                #[local_ref]
-                toaster -> adw::ToastOverlay {
-                    #[name = "stack"]
-                    gtk::Stack {
-                        set_transition_type: gtk::StackTransitionType::Crossfade,
-
-                        add_child = model.password_sign_in.widget(),
+                    connect_popped[sender] => move |_, page| {
+                        sender.input(AddAccountInput::PagePopped(page.tag().as_deref().map(ToString::to_string)));
                     },
                 },
+
             },
         }
     }
@@ -100,6 +121,12 @@ impl Component for AddAccountDialog {
             AddAccountInput::Close => {
                 self.quick_connect_sign_in = None;
             }
+            AddAccountInput::PagePopped(tag) => match tag {
+                Some(tag) if tag == AddAccountPage::QuickConnect.to_string() => {
+                    self.quick_connect_sign_in = None;
+                }
+                _ => {}
+            },
             AddAccountInput::Toast(message, duration) => {
                 let toast = adw::Toast::new(&message);
                 toast.set_timeout(duration);
@@ -109,17 +136,11 @@ impl Component for AddAccountDialog {
                 let quick_connect_sign_in = QuickConnectSignIn::builder()
                     .launch((self.server.clone(), self.device_id))
                     .forward(sender.input_sender(), AddAccountInput::from);
-                widgets.stack.add_child(quick_connect_sign_in.widget());
-                widgets
-                    .stack
-                    .set_visible_child(quick_connect_sign_in.widget());
+                quick_connect_sign_in
+                    .widget()
+                    .set_tag(Some(&AddAccountPage::QuickConnect.to_string()));
+                widgets.navigation.push(quick_connect_sign_in.widget());
                 self.quick_connect_sign_in = Some(quick_connect_sign_in);
-            }
-            AddAccountInput::CancelQuickConnect => {
-                widgets
-                    .stack
-                    .set_visible_child(self.password_sign_in.widget());
-                self.quick_connect_sign_in = None;
             }
             AddAccountInput::AccountAdded(account) => {
                 self.quick_connect_sign_in = None;
@@ -150,7 +171,6 @@ impl From<QuickConnectSignInOutput> for AddAccountInput {
             QuickConnectSignInOutput::AccountAdded(account) => {
                 AddAccountInput::AccountAdded(account)
             }
-            QuickConnectSignInOutput::CancelQuickConnect => AddAccountInput::CancelQuickConnect,
             QuickConnectSignInOutput::Toast(message, duration) => {
                 AddAccountInput::Toast(message, duration)
             }
