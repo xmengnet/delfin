@@ -4,7 +4,10 @@ use uuid::Uuid;
 
 use crate::{
     config::Server,
-    jellyfin_api::api::user::{authenticate_by_name, quick_connect_enabled, AuthenticateByNameRes},
+    jellyfin_api::api::{
+        quick_connect::quick_connect_enabled,
+        user::{authenticate_by_name, AuthenticateByNameRes},
+    },
     tr,
 };
 
