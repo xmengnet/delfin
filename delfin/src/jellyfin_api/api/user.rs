@@ -77,6 +77,22 @@ pub async fn authenticate_by_name(
     }
 }
 
+pub async fn quick_connect_enabled(url: &str, device_id: &Uuid) -> Result<bool> {
+    let client = get_unauthed_client();
+    let enabled_url = httpify(url);
+    let enabled_url = format!("{}QuickConnect/Enabled", enabled_url);
+
+    let res = client
+        .get(enabled_url)
+        .header("authorization", get_auth_header(device_id, None))
+        .send()
+        .await?
+        .text()
+        .await?;
+
+    Ok(res == "true")
+}
+
 pub async fn authenticate_by_pin_init(url: &str, device_id: &Uuid) -> Result<QuickConnectResult> {
     let client = get_unauthed_client();
     let initiate_url = httpify(url);
