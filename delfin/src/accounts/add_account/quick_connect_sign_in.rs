@@ -15,8 +15,21 @@ use crate::{
 
 #[derive(Debug)]
 pub(crate) struct QuickConnectSignIn {
-    handle: JoinHandle<()>,
+    poll_handle: JoinHandle<()>,
+    timeout_handle: Option<JoinHandle<()>>,
     quick_connect_code: Option<String>,
+    auth_state: AuthState,
+}
+
+#[derive(Debug, Default)]
+enum AuthState {
+    #[default]
+    Waiting,
+    Loading {
+        // To avoid flickering UI changes, there's a timer that ensures that the loading state will
+        // be shown for a bit, even if loading finishes very quickly
+        ready: bool,
+    },
 }
 
 #[derive(Debug)]
@@ -24,6 +37,8 @@ pub(crate) enum QuickConnectSignInInput {
     SetQuickConnectCode(String),
     AccountAdded(AuthenticateByNameRes),
     CopyCodeToClipboard,
+    SetLoading,
+    SetWaiting,
 }
 
 #[derive(Debug)]
@@ -76,6 +91,17 @@ impl Component for QuickConnectSignIn {
                             set_spinning: true,
                         }
                     },
+
+                    #[transition = "Crossfade"]
+                    if let AuthState::Loading { ready: _ } = model.auth_state {
+                        gtk::Spinner {
+                            set_spinning: true,
+                        }
+                    } else {
+                        gtk::Label::new(Some("Awaiting authorization...")) {
+                            add_css_class: "dim-label",
+                        }
+                    },
                 },
             }
         }
@@ -89,8 +115,10 @@ impl Component for QuickConnectSignIn {
         let (server, device_id) = init;
 
         let model = QuickConnectSignIn {
-            handle: begin_quick_connect(&sender, &server, device_id),
+            poll_handle: begin_quick_connect(&sender, &server, device_id),
+            timeout_handle: None,
             quick_connect_code: None,
+            auth_state: AuthState::default(),
         };
 
         let widgets = view_output!();
@@ -121,11 +149,27 @@ impl Component for QuickConnectSignIn {
                         .unwrap();
                 }
             }
+            QuickConnectSignInInput::SetLoading => {
+                self.auth_state = AuthState::Loading { ready: false };
+                self.timeout_handle = Some(relm4::spawn(async move {
+                    tokio::time::sleep(Duration::from_millis(500)).await;
+                    sender.input(QuickConnectSignInInput::SetWaiting);
+                }));
+            }
+            QuickConnectSignInInput::SetWaiting => {
+                self.auth_state = match self.auth_state {
+                    AuthState::Loading { ready } if !ready => AuthState::Loading { ready: true },
+                    _ => AuthState::Waiting,
+                };
+            }
         }
     }
 
     fn shutdown(&mut self, _widgets: &mut Self::Widgets, _output: relm4::Sender<Self::Output>) {
-        self.handle.abort();
+        self.poll_handle.abort();
+        if let Some(timeout_handle) = &self.timeout_handle {
+            timeout_handle.abort();
+        }
     }
 }
 
@@ -150,6 +194,10 @@ fn begin_quick_connect(
         sender.input(QuickConnectSignInInput::SetQuickConnectCode(auth_info.code));
 
         let secret = loop {
+            sender.input(QuickConnectSignInInput::SetWaiting);
+            tokio::time::sleep(Duration::from_secs(3)).await;
+
+            sender.input(QuickConnectSignInInput::SetLoading);
             match authenticate_by_pin_connect(&url, &device_id, &auth_info.secret).await {
                 Ok(quick_connect_res) => {
                     if quick_connect_res.authenticated {
@@ -163,7 +211,6 @@ fn begin_quick_connect(
                     return;
                 }
             }
-            tokio::time::sleep(Duration::from_secs(3)).await;
         };
 
         match authenticate_by_pin_authenticate(&url, &device_id, &secret).await {
