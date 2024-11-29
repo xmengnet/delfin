@@ -11,6 +11,7 @@ use crate::{
         authenticate_by_pin_authenticate, authenticate_by_pin_connect, authenticate_by_pin_init,
         AuthenticateByNameRes,
     },
+    tr,
 };
 
 #[derive(Debug)]
@@ -56,7 +57,7 @@ impl Component for QuickConnectSignIn {
 
     view! {
         adw::NavigationPage {
-            set_title: "Quick Connect",
+            set_title: tr!("account-list-quick-connect"),
 
             adw::ToolbarView {
                 add_top_bar = &adw::HeaderBar::default(),
@@ -64,7 +65,7 @@ impl Component for QuickConnectSignIn {
                 gtk::Box::new(gtk::Orientation::Vertical, 20) {
                     set_valign: gtk::Align::Center,
 
-                    gtk::Label::new(Some("Enter the following code to quick connect:")),
+                    gtk::Label::new(Some(tr!("account-list-quick-connect-instructions"))),
 
                     #[transition = "Crossfade"]
                     if let Some(code) = model.quick_connect_code.as_ref() {
@@ -80,7 +81,7 @@ impl Component for QuickConnectSignIn {
 
                             gtk::Button::from_icon_name("copy") {
                                 add_css_class: "circular",
-                                set_tooltip: "Copy code to clipboard",
+                                set_tooltip: tr!("account-list-quick-connect-copy-tooltip"),
                                 connect_clicked[sender] => move |_| {
                                     sender.input(QuickConnectSignInInput::CopyCodeToClipboard);
                                 },
@@ -98,7 +99,7 @@ impl Component for QuickConnectSignIn {
                             set_spinning: true,
                         }
                     } else {
-                        gtk::Label::new(Some("Awaiting authorization...")) {
+                        gtk::Label::new(Some(tr!("account-list-quick-connect-loading"))) {
                             add_css_class: "dim-label",
                         }
                     },
@@ -143,7 +144,7 @@ impl Component for QuickConnectSignIn {
                     display.clipboard().set_text(code);
                     sender
                         .output(QuickConnectSignInOutput::Toast(
-                            "Code copied to clipboard".into(),
+                            tr!("account-list-quick-connect-copy-toast").into(),
                             2,
                         ))
                         .unwrap();

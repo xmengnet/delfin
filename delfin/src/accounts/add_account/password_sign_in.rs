@@ -54,7 +54,7 @@ impl Component for PasswordSignIn {
 
     view! {
         adw::NavigationPage {
-            set_title: "Add an Account",
+            set_title: tr!("account-list-add-account-title"),
 
             adw::ToolbarView {
                 add_top_bar = &adw::HeaderBar::default(),
@@ -110,7 +110,7 @@ impl Component for PasswordSignIn {
                                 #[name = "quick_connect_btn"]
                                 gtk::Button {
                                     set_halign: gtk::Align::Fill,
-                                    set_label: "Quick Connect",
+                                    set_label: tr!("account-list-quick-connect"),
                                     add_css_class: "pill",
                                     connect_clicked[sender] => move |_| {
                                         sender.input(PasswordSignInInput::QuickConnect);
