@@ -91,3 +91,15 @@ prefs-general-restore-most-recent =
 prefs-general-use-episode-image =
     .title = Episodenbilder in den Abschnitten „Nächste“ und „Weitergucken“ verwenden
     .subtitle = „Nächste“ und „Weitergucken“ werden Epoisodenbilder als Thumbnails benutzen, und nicht das Haupt-Thumbnail der Serie.
+prefs-vp-mpv-hwdec =
+    .title = Hardware-Dekodierung
+    .subtitle =
+        Hardware-Dekodierung kann die Abspielleistung verbessern.
+        Wähle „{ prefs-vp-mpv-hwdec-options.auto-safe }“ oder „{ prefs-vp-mpv-hwdec-options.off }“ wenn du Probleme bemerkst.
+        Für weitere Informationen, siehe <a href="{ $mpvManualUrl }">MPV-Handbuch</a>.
+prefs-vp-mpv-hwdec-options =
+    .auto = Automatisch
+    .auto-copy = Automatisch (kopieren)
+    .auto-safe = Automatisch (sicher)
+    .custom = Individuell
+    .off = Aus
