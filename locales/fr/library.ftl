@@ -5,6 +5,7 @@ library-section-title =
     .latest-shows = Dernières séries
     .latest-music = Dernières musiques
     .my-media = Mes médias
+    .latest-in = Dernier { $name }
 library-refresh-button = Actualiser la bibliothèque
 library-loading = Chargement de la bibliothèque…
 library-page-title = Bibliothèque
