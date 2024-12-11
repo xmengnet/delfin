@@ -45,7 +45,7 @@ vp-subtitle-track-external = Externer Untertitel
 vp-skip-intro =
     .manual = Vorspann überspringen
     .auto = Überspringe Vorspann in { $seconds }…
-vp-subtitle-track-menu = Untertitel
+vp-subtitle-track-menu = Untertitelspur
 vp-next-up-starting =
     Nächste Folge beginnt in { $remaining } { $remaining ->
         [one] Sekunde
@@ -61,3 +61,18 @@ vp-next-up-action =
 vp-playback-speed-tooltip = Wiedergabegeschwindigkeit
 vp-playback-speed-normal = Normal
 vp-playback-speed-toast = Abspielgeschwindigkeit: { $speed }x
+vp-menu-hwdec = HArdware-Dekodierung
+vp-menu-deinterlace = Deinterlacing
+vp-menu-deinterlace-toast =
+    .on = Deinterlacing: { vp-menu-deinterlace-options.on }
+    .off = Deinterlacing: { vp-menu-deinterlace-options.off }
+vp-menu-deinterlace-options =
+    .on = An
+    .off = Aus
+    .auto = Auto
+vp-menu-debug = Debug
+vp-menu-debug-copy-stream-url = Stream-URL kopieren
+vp-menu-debug-copy-stream-url-toast =
+    .success = Stream-URL in Zwischenablege kopiert
+    .fail = Stream-URL konnte nicht kopiert werden
+vp-menu-debug-mpv-props = MPV-Einstellungen
