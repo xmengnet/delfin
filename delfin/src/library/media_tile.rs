@@ -162,7 +162,7 @@ impl AsyncComponent for MediaTile {
 
                 add_overlay = &gtk::ProgressBar {
                     set_valign: gtk::Align::End,
-                    set_visible: model.media.user_data.as_ref().map(|user_data| user_data.played_percentage).is_some(),
+                    set_visible: model.media.user_data.as_ref().map(|user_data| user_data.played_percentage).unwrap().is_some(),
                     set_fraction?: model.media.user_data.as_ref()
                         .and_then(|user_data| user_data.played_percentage)
                         .map(|played_percentage| played_percentage / 100.0),
