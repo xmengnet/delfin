@@ -162,6 +162,8 @@ impl AsyncComponent for MediaTile {
 
                 add_overlay = &gtk::ProgressBar {
                     set_valign: gtk::Align::End,
+                    // user_date.played_percentage returns Option<Option<f64>>, to check if there is a f64 value
+                    // the first Option needs to be unwraped
                     set_visible: model.media.user_data.as_ref().map(|user_data| user_data.played_percentage).unwrap().is_some(),
                     set_fraction?: model.media.user_data.as_ref()
                         .and_then(|user_data| user_data.played_percentage)
