@@ -49,7 +49,7 @@ vp-next-up-starting =
     }…
 vp-duration-tooltip =
     .total = 切换到剩余时间
-    .remaining = 转换到总持续时间
+    .remaining = 转换到总时长
 vp-backend-mpv-track-name =
     .title-and-language = { $title } – { $language }
     .id-and-language = 轨道 { $id } – { $language }
