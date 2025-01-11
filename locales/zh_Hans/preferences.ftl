@@ -11,11 +11,11 @@ prefs-skip-amount =
        *[other] 秒
     }
 prefs-vp-skip-backwards =
-    .title = 向后跳过的量
-    .subtitle = 一次向后跳过多少秒
+    .title = 快退时长
+    .subtitle = 一次快退多少秒
 prefs-vp-skip-forwards =
-    .title = 向前跳过的量
-    .subtitle = 一次向前跳过多少秒
+    .title = 快进时长
+    .subtitle = 一次快进多少秒
 prefs-window-title = 首选项
 prefs-general-page = 常规
 prefs-vp-page = 视频播放器
@@ -45,7 +45,7 @@ prefs-vp-subs = 字幕
 prefs-vp-subs-reset =
     .label = 重置
     .tooltip = 重置字幕设置
-prefs-vp-subs-style = 字幕风格
+prefs-vp-subs-style = 字幕样式
 prefs-vp-subs-style-ass-warning =
     这些设置不适用于 ASS/SSA 字幕。
     有关 ASS/SSA 字幕，请参阅“{ prefs-vp-subs-more }”。
@@ -84,13 +84,13 @@ prefs-vp-subs-font =
     .subtitle = 仅列出支持的字体
 prefs-vp-hls-playback =
     .title = HLS 播放
-    .subtitle = 这可能会中断音频和字幕轨道选择。
+    .subtitle = 这可能会影响音频和字幕轨道选择。
 prefs-vp-subs-more-ass-warning =
     .title = 这些首选项将影响 ASS/SSA 字幕！
     .subtitle =
-        ASS/SSA 字幕通常包含特殊风格和位置。更改这些首选项可能会导致 ASS/SSA 字幕渲染不正确。
+        ASS/SSA 字幕通常包含特殊样式和位置。更改这些首选项可能会导致 ASS/SSA 字幕渲染不正确。
 
-        如果您只想更改其他字幕格式的风格，建议您更改“{ prefs-vp-subs-style }”下的首选项。
+        如果您只想更改其他字幕格式的样式，建议您更改“{ prefs-vp-subs-style }”下的首选项。
 prefs-vp-mpv-hwdec =
     .title = 硬件解码
     .subtitle =
