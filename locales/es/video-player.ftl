@@ -61,3 +61,4 @@ vp-next-up-action =
 vp-playback-speed-tooltip = Velocidad de la reproducción
 vp-playback-speed-normal = Normal
 vp-playback-speed-toast = Velocidad de reproducción: { $speed }x
+vp-menu-hwdec = Decodificación por hardware
