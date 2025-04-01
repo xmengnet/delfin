@@ -21,3 +21,4 @@ sc-lib = Biblioteca
 sc-gen-menu = Abrir el menú
 sc-lib-refresh = Refrescar
 sc-vp-playback-speed = Ajustar la velocidad de reproducción
+sc-vp-deinterlace = Alternar desentrelazado
