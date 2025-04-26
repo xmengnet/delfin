@@ -88,3 +88,18 @@ prefs-vp-intro-skipper =
 prefs-general-restore-most-recent =
     .title = Zaloguj się automatycznie po uruchomieniu { app-name }
     .subtitle = Po uruchomieniu zostaniesz zalogowany do ostatnio używanego konta
+prefs-general-use-episode-image =
+    .title = Użyj obrazów odcinków w sekcjach Następny i Kontynuuj oglądanie
+    .subtitle = Sekcje Następny i Kontynuuj oglądanie będą używać obrazów odcinków jako miniatur zamiast głównej miniatury serialu.
+prefs-vp-mpv-hwdec =
+    .title = Dekodowanie sprzętowe
+    .subtitle =
+        Dekodowanie sprzętowe może poprawić wydajność odtwarzania.
+        Wybierz "{ prefs-vp-mpv-hwdec-options.auto-safe }" lub "{ prefs-vp-mpv-hwdec-options.off }" jeśli napotykasz problemy.
+        Aby uzyskać więcej informacji, zapoznaj się z <a href="{ $mpvManualUrl }">manualem MPV</a>.
+prefs-vp-mpv-hwdec-options =
+    .auto = Automatyczne
+    .auto-copy = Automatyczne (kopiowanie)
+    .auto-safe = Automatyczne (bezpieczne)
+    .custom = Niestandardowe
+    .off = Wyłączone
