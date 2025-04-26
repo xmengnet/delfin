@@ -61,3 +61,18 @@ vp-skip-forwards-backwards-tooltip =
        *[other] sekundy
     }
 vp-playback-speed-toast = Prędkość odtwarzania: { $speed }x
+vp-menu-hwdec = Sprzętowe Dekodowanie
+vp-menu-debug = Debugowanie
+vp-menu-debug-copy-stream-url = Skopiuj URL strumienia
+vp-menu-deinterlace = Przeplot
+vp-menu-deinterlace-toast =
+    .on = Przeplot: { vp-menu-deinterlace-options.on }
+    .off = Przeplot: { vp-menu-deinterlace-options.off }
+vp-menu-deinterlace-options =
+    .on = Włączone
+    .off = Wyłączone
+    .auto = Automatycznie
+vp-menu-debug-copy-stream-url-toast =
+    .success = URL strumienia skopiowany do schowka
+    .fail = Nie udało się skopiować URL strumienia do schowka
+vp-menu-debug-mpv-props = Właściwości MPV
