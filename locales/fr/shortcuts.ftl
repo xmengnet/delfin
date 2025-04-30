@@ -21,3 +21,4 @@ sc-vp-subtitles = Basculer sous-titres
 sc-vp-frame-step = Avancer image par image
 sc-gen-menu = Ouvrir le menu
 sc-vp-playback-speed = Régler la vitesse de lecture
+sc-vp-deinterlace = Changer l'état de désentrelacement
