@@ -119,7 +119,6 @@ impl Component for MediaCarousel {
                     set_orientation: gtk::Orientation::Horizontal,
                     set_halign: gtk::Align::End,
                     set_hexpand: true,
-                    add_css_class: "linked",
                     #[watch]
                     set_visible: carousel.n_pages() > 1,
 

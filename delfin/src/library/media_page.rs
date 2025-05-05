@@ -91,8 +91,7 @@ where
 
                     gtk::Box {
                         set_orientation: gtk::Orientation::Horizontal,
-                        add_css_class: "linked",
-
+                        
                         gtk::Button {
                             set_icon_name: "left",
                             add_css_class: "flat",

@@ -4,7 +4,6 @@ use relm4::gtk;
 
 use crate::globals::SHIFT_STATE;
 
-#[derive(Default)]
 pub struct ShiftState {
     pub left: bool,
     pub right: bool,
@@ -14,6 +13,12 @@ impl ShiftState {
     #[must_use]
     pub fn pressed(&self) -> bool {
         self.left || self.right
+    }
+}
+
+impl Default for ShiftState {
+    fn default() -> Self {
+        Self { left: false, right: false }
     }
 }
 
