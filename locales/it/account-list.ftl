@@ -1,0 +1,17 @@
+account-list-add-account-submit-button = Accedi
+account-list-quick-connect-instructions = Inserisci il seguente codice per la connessione rapida:
+account-list-empty =
+    .title = Nessun profilo disponibile
+    .subtitle = Aggiungi un profilo per cominciare
+account-list-add-account-button = Aggiungi un Profilo
+account-list-add-account-title = Aggiungi un Profilo
+account-list-add-account-username = Nome utente
+account-list-add-account-password = Password
+account-list-quick-connect = Connessione Rapida
+account-list-quick-connect-copy-tooltip = Copia codice negli appunti
+account-list-quick-connect-copy-toast = Codice copiato negli appunti
+account-list-quick-connect-loading = Attendendo l'autorizzazione...
+account-list-page-title = Profili
+account-list =
+    .title = Accedi a { $serverName }
+    .description = Seleziona il profilo con vuoi accedere
