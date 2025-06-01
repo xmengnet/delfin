@@ -19,6 +19,6 @@ sc-lib-search = Поиск по медиатеке
 sc-lib = Медиатека
 sc-gen-menu = Открыть меню
 sc-lib-refresh = Обновить
-sc-gen-quit = Закрыть приложение
+sc-gen-quit = Выйти
 sc-vp-playback-speed = Изменить скорость воспроизведения
 sc-vp-deinterlace = Переключить деинтерлейсинг
