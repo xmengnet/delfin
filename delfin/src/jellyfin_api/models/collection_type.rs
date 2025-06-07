@@ -9,6 +9,7 @@ pub enum CollectionType {
     Music,
     Playlists,
     Other,
+    Boxsets,
 }
 
 // TODO: Get rid of our own CollectionType
@@ -20,6 +21,7 @@ impl From<Option<JFCollectionType>> for CollectionType {
                 JFCollectionType::Tvshows => CollectionType::TvShows,
                 JFCollectionType::Music => CollectionType::Music,
                 JFCollectionType::Playlists => CollectionType::Playlists,
+                JFCollectionType::Boxsets => CollectionType::Boxsets,
                 _ => CollectionType::Other,
             })
             .unwrap_or(CollectionType::Other)
@@ -36,6 +38,7 @@ impl Display for CollectionType {
                 Self::TvShows => "Shows",
                 Self::Music => "Music",
                 Self::Playlists => "Playlists",
+                Self::Boxsets => "Collections",
                 Self::Other => "Folder",
             }
         )
@@ -48,7 +51,7 @@ impl CollectionType {
             Self::Movies => "movies-and-tv-filled",
             Self::TvShows => "tv-filled",
             Self::Music => "music-note-2-filled",
-            Self::Playlists => "tag-multiple-filled",
+            Self::Boxsets | Self::Playlists => "tag-multiple-filled",
             Self::Other => "folder-filled",
         }
         .to_string()
@@ -60,6 +63,7 @@ impl CollectionType {
             Self::TvShows => vec![BaseItemKind::Series],
             Self::Music => vec![BaseItemKind::MusicAlbum],
             Self::Playlists => vec![BaseItemKind::Playlist],
+            Self::Boxsets => vec![BaseItemKind::BoxSet],
             Self::Other => vec![BaseItemKind::Movie, BaseItemKind::Series],
         }
     }
