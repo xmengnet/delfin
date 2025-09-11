@@ -54,7 +54,7 @@ prefs-vp-skip-backwards =
 prefs-vp-subs-style = Styl titulků
 prefs-vp-hls-playback =
     .title = Přehrávání pomocí HLS
-    .subtitle = { "." }title = Toto může rozbít výběr zvukové stopy a stopy titulků.
+    .subtitle = Toto může rozbít výběr zvukové stopy a stopy titulků.
 prefs-vp-subs-colour =
     .title = Barva textu titulků
 prefs-vp-subs-background-colour =
