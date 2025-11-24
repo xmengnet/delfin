@@ -328,4 +328,11 @@
       </description>
     </release>
   </releases>
+  <keywords>
+    <keyword>streaming</keyword>
+    <keyword>jellyfin</keyword>
+    <keyword>video player</keyword>
+    <keyword>tv shows</keyword>
+    <keyword>movie streaming</keyword>
+  </keywords>
 </component>
