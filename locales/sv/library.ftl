@@ -1,0 +1,15 @@
+library-page-title = Bibliotek
+library-page-home-title = Hem
+library-page-collections-title = Samlingar
+library-series-and-episode-name = { $seriesName } - { $episodeName }
+library-status-refresh-button = Uppdatera
+library-offline =
+    .title = Det gick inte att ansluta till servern
+    .description = Kontrollera att servern är igång och försök igen.
+library-error =
+    .title = Det gick inte att ladda biblioteket
+    .description = Kontrollera konsolen efter fel eller försök igen.
+library-search-empty =
+    .title = Börja skriva för att söka
+    .description = Eller prova ett av dessa förslag:
+library-search-title = Resultat för ”{ $searchText }”
