@@ -69,7 +69,18 @@ impl ApiClient {
 
         let res: BaseItemDtoQueryResult = self.client.get(url).send().await?.json().await?;
 
-        res.items.ok_or(anyhow::anyhow!("No items returned"))
+        match res.items {
+            Some(i) => {
+                let result: Vec<_> = i
+                    .into_iter()
+                    .filter(|item| {
+                        !matches!(item.type_, Some(jellyfin_api::types::BaseItemKind::Book))
+                    })
+                    .collect();
+                return Ok(result);
+            }
+            None => return Err(anyhow::anyhow!("No items returned")),
+        };
     }
 
     // TODO: this can probably be combined with get_latest_media
