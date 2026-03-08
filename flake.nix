@@ -42,6 +42,7 @@
             openssl
             pango
             pkg-config
+            pre-commit
             rust
             rust-analyzer
             wrapGAppsHook4
