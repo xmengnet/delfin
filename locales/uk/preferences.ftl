@@ -1,0 +1,1 @@
+prefs-window-title = Налаштування
