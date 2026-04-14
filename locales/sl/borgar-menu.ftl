@@ -1,0 +1,11 @@
+borgar-menu-tooltip = Glavni meni
+borgar-sign-out = Izpiši se
+borgar-preferences = Preference
+borgar-keyboard-shortcuts = Bližnjice
+borgar-about = O aplikaciji { app-name }
+borgar-sign-out-dialog =
+    .heading = Izpiši se
+    .body = Ali se res želite izpisati iz aplikacije { app-name }?
+    .response-cancel = Prekliči
+    .response-sign-out = Izpiši se
+borgar-sign-out-dialog-remove-server = Odstrani ta strežnik iz aplikacije { app-name }
