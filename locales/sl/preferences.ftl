@@ -1,0 +1,21 @@
+prefs-window-title = Preference
+prefs-general-page = Splošno
+prefs-vp-page = Video predvajalnik
+prefs-general-language =
+    .title = Jezik
+    .subtitle = Prispevajte k prevodom na platofrmi <a href="{ $weblateUrl }">Weblate</a>
+    .option-default = Sistemska privzeta nastavitev ({ $languageId })
+prefs-general-theme =
+    .title = Tema
+    .option-default = Sistemska privzeta nastavitev
+    .option-light = Svetla
+    .option-dark = Temna
+prefs-general-restore-most-recent =
+    .title = Samodejno se prijavi, ko se { app-name } zažene
+    .subtitle = Ob zagonu boste prijavljeni v najbolj nedavno uporabljen račun
+prefs-vp-subs = Podnapisi
+prefs-vp-subs-reset =
+    .label = Ponastavi
+    .tooltip = Ponastavi nastavitve podnapisov
+prefs-vp-subs-style = Stil podnapisov
+prefs-vp-interface = Vmesnik
