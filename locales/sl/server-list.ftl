@@ -1,0 +1,12 @@
+server-list-page-title = Strežniki
+server-list =
+    .title = Izberite strežnik
+    .description = Izberite Jellyfin strežnik, ki ga želite uporabljati
+server-list-empty =
+    .title = Ni razpoložljivih strežnikov
+    .subtitle = Dodajte strežnik in začnite z gledanjem
+server-list-add-server-button = Dodaj strežnik
+server-list-add-server-title = Dodaj strežnik
+server-list-add-server-url = URL strežnika
+server-list-add-server-name = Ime strežnika
+server-list-add-server-submit-button = Dodaj strežnik
