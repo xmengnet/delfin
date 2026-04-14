@@ -1,1 +1,17 @@
 account-list-page-title = Računi
+account-list =
+    .title = Prijavite se v { $serverName }
+    .description = Izberite, v kateri račun se želite prijaviti
+account-list-empty =
+    .title = Na voljo ni nobenih računov
+    .subtitle = Dodajte račun in začnite z gledanjem
+account-list-add-account-button = Dodajte račun
+account-list-add-account-title = Dodajte račun
+account-list-add-account-username = Uporabniško ime
+account-list-add-account-password = Geslo
+account-list-add-account-submit-button = Prijavi se
+account-list-quick-connect = Hitra povezava
+account-list-quick-connect-instructions = Vnesite naslednjo kodo, da se hitro prijavite:
+account-list-quick-connect-copy-tooltip = Kopiraj kodo v odložišče
+account-list-quick-connect-copy-toast = Koda kopirana v odložišče
+account-list-quick-connect-loading = Čakam na avtorizacijo...
