@@ -1,1 +1,11 @@
 account-list-page-title = Облікові записи
+account-list-add-account-button = Додати обліковий запис
+account-list-add-account-title = Додати обліковий запис
+account-list-add-account-username = Ім'я користувача
+account-list-add-account-password = Пароль
+account-list-add-account-submit-button = Увійти
+account-list-quick-connect = Швидке підключення
+account-list-quick-connect-instructions = Введіть наступний код для швидкого підключення:
+account-list-quick-connect-copy-tooltip = Копіювати код у буфер обміну
+account-list-quick-connect-copy-toast = Код скопійовано в буфер обміну
+account-list-quick-connect-loading = Очікується авторизація...
